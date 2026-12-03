@@ -135,6 +135,11 @@ grading:
   # student text are all unchanged. --regrade always grades from scratch.
   resume_partial: true
 
+  # Prompt-injection screen: a second, short request per problem asking the model whether
+  # the student's text tries to influence its grading (see Getting Started, Prompt Injection
+  # Security). Roughly doubles the requests; the other defences stay on without it.
+  injection_screen: true
+
   # Late penalty configuration
   late_penalties:
     enabled: true                          # Set to false to disable late penalty calculation

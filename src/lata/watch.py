@@ -65,7 +65,8 @@ from typing import Dict, List, Optional
 import yaml
 
 from lata.inbox import prepare_from_inbox
-from lata.ingest import StudentSubmission
+from lata import injection
+from lata.ingest import GradescopeIngestor, StudentSubmission
 from lata.ledger import (Ledger, Policy, corrections_pdf_check, decide, gradescope_ts, iso,
                          parse_ts, read_snapshot, student_key, submission_key, utcnow)
 from lata.pipeline import GradingOptions, grade_assignment, safe_name
@@ -82,6 +83,7 @@ DEFAULTS = {
     'unload_model_after_idle_minutes': 120,
     'gradescope': {},
 }
+INJECTION_HOLD = "possible prompt injection"   # hold reason (pipeline.StudentOutcome)
 MAX_ATTEMPTS = 2                     # tries at producing a student's report before holding it
 
 GRADESCOPE_DEFAULTS = {
@@ -452,7 +454,11 @@ class Watcher:
                 print(f"      report: {st['report']}")
         if held:
             print("   After reviewing: `approve <name>` releases one as it is (its grade goes on Gradescope, then it is\n"
-                  "   sent as usual), or `regrade <name>` grades it again (`--fresh` to regrade every problem).")
+                  "   sent as usual), or `regrade <name>` grades it again (`--fresh` to regrade every problem).\n"
+                  "   `approve all [assignment]` releases every held report at once.")
+        if any(INJECTION_HOLD in r for _, st in held for r in st["held"]):
+            print("   `recheck [assignment]` checks the prompt-injection holds again with the current detector and\n"
+                  "   releases those that come back clean.")
 
     def approve(self, query: str) -> bool:
         """Release a held report after the instructor has reviewed it. Returns True if one was."""
@@ -460,6 +466,8 @@ class Watcher:
         assignment = next((a for a in self.assignments if a.name.lower() in q), None)
         if assignment:                               # `approve Jane ME461_HW3` narrows to one assignment
             q = [w for w in q if w != assignment.name.lower()]
+        if q == ["all"]:
+            return self.approve_all(assignment)
         matches = [(a, k, st) for a, k, st in self.ledger_matches(q) if assignment is None or a is assignment]
         if not matches:
             print(f"   No held report matches {query!r}. `held` lists them.")
@@ -483,6 +491,115 @@ class Watcher:
         print(f"   ✅ {a.name}: {st.get('name')} approved. Their grade goes on Gradescope on this check, "
               f"then they are released with everyone else.")
         return True
+
+    def release_held(self, a: Assignment, st: dict, reasons: List[str], by: str) -> None:
+        st.pop("held", None)
+        st["approved"] = {"at": iso(utcnow()), "reasons": reasons, "by": by}
+
+    def approve_all(self, assignment: Optional[Assignment]) -> bool:
+        """`approve all [assignment]`: release every held report, after asking."""
+        held = [(a, st) for a, _, st in self.ledger_matches([]) if assignment is None or a is assignment]
+        ok = [(a, st) for a, st in held if st.get("report") and Path(st["report"]).exists()
+              and not any("grading failed" in r for r in st["held"])]
+        skipped = [(a, st) for a, st in held if all(st is not o for _, o in ok)]
+        where = assignment.name if assignment else "any watched assignment"
+        if not held:
+            print(f"   No reports are held in {where}.")
+            return False
+        for a, st in skipped:
+            why = "no report" if not st.get("report") or not Path(st["report"]).exists() else "a problem failed to grade"
+            print(f"   (left held: {a.name}: {st.get('name')} -- {why}; `regrade {st.get('name')}`)")
+        if not ok:
+            return False
+        print(f"   Approve {len(ok)} held report(s) in {where}?")
+        for a, st in ok:
+            print(f"      {a.name}: {st.get('name')}: {'; '.join(st['held'])}")
+        print("   Their grades go on Gradescope on this check, then they are released with everyone else. "
+              "Type `yes` to approve them all (anything else cancels).")
+
+        def confirm(line: str) -> bool:
+            if line.strip().lower() not in ("y", "yes"):
+                print("   Nothing approved.")
+                return False
+            still = [(a, st) for a, st in ok if st.get("held")]     # a check may have run meanwhile
+            for a, st in still:
+                self.release_held(a, st, st["held"], "approve all")
+            for a in {a.name: a for a, _ in still}.values():
+                self.ledger(a).save()
+            print(f"   ✅ {len(still)} report(s) approved.")
+            return bool(still)
+        self.pending = confirm
+        return False
+
+    def debug_dir_for(self, a: Assignment, key: str, st: dict) -> Optional[Path]:
+        """The folder the grader left this student's per-problem records in."""
+        root = a.output_dir / "debug"
+        candidates = [st.get("debug_id"), f"{st.get('name')} ({key})"]
+        for c in candidates:
+            if c and (root / c).is_dir():
+                return root / c
+        if not hasattr(self, "_debug_ids"):
+            self._debug_ids = {}
+        if a.name not in self._debug_ids:            # graded before debug_id was recorded
+            try:
+                subs = GradescopeIngestor(str(a.export_dir), anonymize=a.config['grading']['anonymize']).load().submissions
+                self._debug_ids[a.name] = {submission_key(s.student_sid, s.student_email): s.anonymized_id for s in subs}
+            except Exception as e:
+                print(f"   ⚠️  {a.name}: could not read the export to find grading records: {e}")
+                self._debug_ids[a.name] = {}
+        c = self._debug_ids[a.name].get(key)
+        return root / c if c and (root / c).is_dir() else None
+
+    def recheck(self, assignment: Optional[Assignment]) -> bool:
+        """Check prompt-injection holds again with the current detector; release the clean ones."""
+        targets = [(a, k, st) for a, k, st in self.ledger_matches([])
+                   if (assignment is None or a is assignment) and any(INJECTION_HOLD in r for r in st["held"])]
+        if not targets:
+            print("   No reports are held for possible prompt injection.")
+            return False
+        released, still, unknown = [], [], []
+        for a, key, st in targets:
+            ddir = self.debug_dir_for(a, key, st)
+            checked = {p: injection.recheck_problem(p)
+                       for p in (sorted(d for d in ddir.iterdir() if d.is_dir()) if ddir else [])}
+            checked = {p: ev for p, ev in checked.items() if ev is not None}   # folders with a prompt
+            if not checked:
+                unknown.append((a, st))
+                continue
+            for p, ev in checked.items():
+                if ev:
+                    injection.write_flag(p, ev)
+                else:
+                    (p / injection.FLAG_FILE).unlink(missing_ok=True)
+            flagged = {p.name.replace("_", " "): ev for p, ev in checked.items() if ev}
+            others = [r for r in st["held"] if INJECTION_HOLD not in r]
+            if flagged:
+                st["held"] = others + [f"{INJECTION_HOLD} in {', '.join(flagged)}"]
+                still.append((a, st, flagged))
+            elif others:
+                st["held"] = others
+                still.append((a, st, {}))
+            else:
+                self.release_held(a, st, st["held"], "recheck")
+                released.append((a, st))
+        for a in {a.name: a for a, _, _ in targets}.values():
+            self.ledger(a).save()
+        if released:
+            print(f"   ✅ {len(released)} report(s) came back clean and are released (grades go on Gradescope "
+                  f"on this check, then out with everyone else):")
+            for a, st in released:
+                print(f"      {a.name}: {st.get('name')}")
+        for a, st, flagged in still:
+            if flagged:
+                print(f"   🚨 {a.name}: {st.get('name')} is still flagged -- review, then `approve` or `regrade`:")
+                for label, ev in flagged.items():
+                    for e in ev[:3]:
+                        print(f"         {label}: {e[:200]}")
+            else:
+                print(f"   {a.name}: {st.get('name')}: injection flag cleared, still held: {'; '.join(st['held'])}")
+        for a, st in unknown:
+            print(f"   ❔ {a.name}: {st.get('name')}: no grading record to recheck; review it and `approve` or `regrade`.")
+        return bool(released)
 
     def regrade(self, query: str, fresh: bool = False, keep: bool = False) -> bool:
         """Grade a student again -- held or not -- on the check that follows immediately.
@@ -842,6 +959,7 @@ class Watcher:
                     continue
                 hold = hold + [f"no report after {st['attempts']} attempts"]
             ledger.mark_graded(key, snapshot[key], act.created_at, act.pdf, now, outcome.report, hold)
+            ledger.get(key)["debug_id"] = outcome.display_id     # where its grading record is (recheck)
             ledger.get(key).pop("regrade", None)     # done; kept until now so a stop mid-regrade retries
             if hold:
                 events.attention.append(f"{a.name}: {outcome.name} graded but held: {'; '.join(hold)}")
@@ -921,8 +1039,9 @@ class Watcher:
 class Console:
     """Reads commands typed into the running watcher, without stopping its checks."""
 
-    HELP = ("   Commands: send [assignment] [--force] | held | approve <student> [assignment] |\n"
-            "             regrade <student> [assignment] [--fresh | --keep] | status | check (check now) | help\n"
+    HELP = ("   Commands: send [assignment] [--force] | held | approve <student|all> [assignment] |\n"
+            "             recheck [assignment] | regrade <student> [assignment] [--fresh | --keep] |\n"
+            "             status | check (check now) | help\n"
             "   (Ctrl-C stops watching)")
 
     def __init__(self):
@@ -968,9 +1087,15 @@ def handle_command(watcher: Watcher, line: str) -> bool:
         return watcher.regrade(" ".join(words), fresh=fresh, keep=keep)
     elif cmd == "approve":
         if not args:
-            print("   approve <student name> [assignment] -- `held` lists held reports")
+            print("   approve <student name | all> [assignment] -- `held` lists held reports")
             return False
         return watcher.approve(" ".join(args))     # check now, so the grade is entered
+    elif cmd == "recheck":
+        named = next((a for a in watcher.assignments if args and a.name.lower() == args[0].lower()), None)
+        if args and named is None:
+            print(f"   No watched assignment {args[0]!r}.")
+            return False
+        return watcher.recheck(named)
     elif cmd in ("check", "now"):
         return True
     else:

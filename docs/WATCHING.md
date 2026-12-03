@@ -209,6 +209,14 @@ with their original submission time. The new report replaces the old one; if it 
 its grade goes on Gradescope and it is released as usual, otherwise it is held again. No
 config changes are needed for either.
 
+To release many at once, `approve all` (or `approve all ME461_HW3`) lists the held reports
+and approves them all when you type `yes`; reports with a problem that failed to grade, or
+no report, stay held for `regrade`. For prompt-injection holds there is a safer way:
+`recheck [assignment]` runs the current injection checks again on what was graded -- the
+student's text and the model's audits, kept in each problem's `debug/` folder, with no
+regrading -- and releases every report that comes back clean. Those still flagged are
+listed with the text that flagged them, for you to `approve` or `regrade`.
+
 `regrade` works for any graded student, not only held ones -- for a regrade request, or a
 resubmission you decide to accept: `regrade John Smith` finds them across the watched
 assignments (listing them for you to pick if there are several; naming the assignment

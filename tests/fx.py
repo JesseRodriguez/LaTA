@@ -19,6 +19,8 @@ RUBRIC = {f"Problem {n}": [{"title": f"Problem {n} (a)", "items": [
 SOLUTION = r"\documentclass{article}\begin{document}\Prob{1} x = 1 \Prob{2} y = 2 \end{document}"
 STUDENT_TEX = r"\documentclass{article}\begin{document}\Prob{1} x = 1 \Prob{2} y = 2 \end{document}"
 
+STUDENT_TEXTS = {}      # name -> .tex, for tests that need a student's text to differ
+
 _checks = [0]
 
 
@@ -52,7 +54,7 @@ def tex_zip(path, students, tex_ok=None):
         z.writestr("export/submission_metadata.yml", yaml.safe_dump(meta))
         for k in students:
             if tex_ok is None or k in tex_ok:
-                z.writestr(f"export/submission_{k}/main.tex", STUDENT_TEX)
+                z.writestr(f"export/submission_{k}/main.tex", STUDENT_TEXTS.get(students[k][0], STUDENT_TEX))
             else:
                 z.writestr(f"export/submission_{k}/hw.pdf", b"%PDF-1.4")
 

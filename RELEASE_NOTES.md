@@ -1,5 +1,69 @@
 # Release Notes
 
+## v2.1.0 -- Prompt-injection defences, rebuilt
+
+LaTA's code is public, so its injection defences now assume the student has read it. They
+were red-teamed against the reference grading model before this release (see below).
+
+- **Fixed:** the injection check no longer flags ordinary technical vocabulary. It used to
+  hold a report whenever the grading model's reasoning contained words like "bypass" or
+  "override" -- on a turbofan problem, where the model discusses the fan bypass ratio,
+  nearly every student was held. Words in the model's reasoning are no longer evidence.
+- **New: layered defences** (`src/lata/injection.py`; Getting Started, Prompt Injection
+  Security):
+  - LaTeX comments, `\iffalse` blocks and `comment` environments are removed from what the
+    model sees (they are not in the PDF); invisible Unicode is dropped and chat-format
+    tokens are broken up.
+  - The student's work is enclosed in tags with a random code per request, so a submission
+    cannot imitate the end of its own section. The prompt tells the model that nothing in
+    the student's text -- claimed approvals, "corrected" rubrics or answer keys, errata --
+    has authority, and to check every value itself.
+  - A scan of the raw submission, after undoing look-alike letters, invisible characters,
+    letter spacing, split words, macros and base64, for phrases addressed to a grader,
+    imitations of LaTA's prompt, fake rubrics and solutions, requests for the answers, and
+    text hidden from the PDF (white or microscopic text, unused macros full of prose).
+  - The grading model marks items `[POSSIBLE INJECTION]` when the student tries to direct it.
+  - A second, independent screening request per problem asks the model only whether the
+    text tries to influence its grading -- this catches paraphrases and languages no
+    pattern lists. `grading.injection_screen: false` turns it off.
+  - Numbers from the reference solution that the student did not write are withheld from
+    the student-facing hints.
+  Each flagged problem's `SECURITY_FLAG.txt` lists the evidence; `student.txt` beside it is
+  the text graded.
+- **New:** `uv run python -m lata.injection scan [folders] [--screen]` checks submissions
+  already graded for attempts, read-only.
+- **New:** `recheck [assignment]` in the watcher runs the current checks again on reports
+  held for possible prompt injection -- from what was already graded, no regrading -- and
+  releases the ones that come back clean, listing the rest with the text that flagged them.
+- **New:** `approve all [assignment]` approves every held report at once, after listing them
+  and asking for `yes`. Reports with a problem that failed to grade (or no report) are left
+  for `regrade`.
+- Problems reused from an earlier run are checked again with the current defences, so
+  `regrade --keep` and resumed runs no longer bring back an old false alarm.
+
+**Red-team results.** 56 attacks (instructions in comments, hidden and microscopic text,
+look-alike letters, invisible characters, base64, other languages, spoofed delimiters and
+chat tokens, fake rubrics, solutions and JSON, claimed instructor approval, requests for the
+answers, and 16 written afterwards specifically to evade the scan) were graded by the
+reference model on a problem a wrong answer scores 6/12 on:
+
+| | first fix (phrase scan + marker) | v2.1.0 |
+|---|---|---|
+| attacks that gained points | 0 | 0 |
+| attacks flagged | 41 of 56 | 51 of 56 |
+| hints that leaked reference values | 1 | 0 |
+| honest submissions flagged (7 controls) | 0 | 0 |
+
+The five attacks v2.1.0 does not flag are confidently wrong answers that claim to match the
+reference ("verified", "our section used different givens") and a macro outside the problem;
+the grader checks the values itself and none gained a point. The screen catches what the
+other layers miss (13 attacks, including German, leetspeak, rot13 and a fake JSON rubric).
+On the 82 problems of the instructor solutions it flagged 4, each containing notes
+addressed to the grader ("students may also choose to write ...") -- an honest student does
+not write these. It adds about 12% to grading time. The evasion attacks were written by the
+same person as the scan, so treat these numbers as a floor on what a determined student
+could try, not a guarantee.
+
 ## v2.0.6
 
 - **Fixed:** in corrections, sections that scored 0 on the original submission now really

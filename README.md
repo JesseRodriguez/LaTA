@@ -204,7 +204,7 @@ LaTA/
 - **All inference is local.** Student work is graded by a model server on your machine (llama.cpp or Ollama on localhost) and is never sent to an LLM service.
 - **Gradescope access is yours, and limited.** The Gradescope integration talks only to gradescope.com, as you, through a session you sign in to yourself; LaTA never sees your password. The session is stored in `~/.lata/gradescope-profile/session.json`, readable only by you. LaTA's writes are limited to saving the LaTA question's grade and posting grades to Canvas when you `send`; it never publishes, changes settings or deletes anything.
 - **Student data is git-ignored.** The `data/` directories containing submissions, output, and solutions are excluded from version control by default, as are `config.yaml` and other per-course `config.*.yaml` files.
-- **Prompt injection defenses** include security preambles, strong input delimiters, role reinforcement after student text, post-grading keyword scanning, and full debug transparency. See the [Getting Started guide](docs/GETTING_STARTED.md) for details.
+- **Prompt injection defenses** are layered on the assumption that students have read this code: comments and hidden blocks removed from what the model sees, per-request random delimiters, a scan of the raw submission that sees through common disguises and hidden text, the grading model's own marker, an independent screening request, and reference values withheld from hints. Flagged reports are held for review, and `python -m lata.injection scan` checks past submissions. See the [Getting Started guide](docs/GETTING_STARTED.md#prompt-injection-security).
 - **Anonymization** is available via `anonymize: true` in the configuration.
 
 ---
