@@ -16,6 +16,10 @@ Take the professor from a fresh clone to their first graded assignment. Read
   is wrong, and offer the choices.
 - **Give time and size before anything long.** Run downloads in the background and carry on
   with the rubric meanwhile.
+- **Commands for them to run** go one at a time, whole, with the folder:
+  `cd /full/path/to/LaTA && uv run ...`. The first time, explain how to open a terminal (Mac:
+  Cmd-Space, "Terminal", Enter), paste, and press Enter; that nothing shows while a password is
+  typed; and that they should tell you what it said, leaving out names.
 - They can stop after any phase. Say what works already and what is next.
 
 ## Phase 0: Welcome
@@ -35,9 +39,11 @@ Tell them, in your own words:
 Then ask, in one message:
 
 1. Which course and subject, about how many students, how many problems per assignment?
-2. Do students already submit LaTeX? Through Gradescope? Is it linked to Canvas?
-3. Is this the computer that will do the grading, and can it stay on overnight?
-4. Do assignments include plots or sketches they would like graded?
+2. Do students already submit LaTeX source? Through Gradescope? The compiled PDF too, and is
+   that a separate Gradescope assignment? Is the course linked to Canvas?
+3. Is this the computer that will do the grading, and can it stay on overnight? Is there
+   already a model on it (a large `.gguf` file, or one in Ollama), and where?
+4. Do assignments include plots or sketches? Who grades those now, and would they like LaTA to?
 5. Is a real assignment with a LaTeX solution at hand, to start with?
 
 If students do not submit LaTeX, say now that LaTA cannot grade their work, and stop there
@@ -67,7 +73,7 @@ Ask once for the whole list, with sizes, then install and run the doctor again.
 | LaTeX (~6 GB) | `brew install --cask mactex-no-gui` (**they** run it: it asks for a password) | `sudo apt-get install texlive-latex-extra texlive-fonts-recommended` (**they** run it) | |
 | llama.cpp | `brew install llama.cpp` | `conda install -c conda-forge llama.cpp` (CUDA builds) or `brew install llama.cpp` | |
 | Ollama, only for an Ollama model | [ollama.com/download](https://ollama.com/download) | same | |
-| Gradescope connection (~550 MB) | `uv sync --extra gradescope`, then `uv run playwright install chromium` | same | |
+| Gradescope connection (~550 MB), can wait until phase 8 | `uv sync --extra gradescope`, then `uv run playwright install chromium` | same | |
 
 - After installing LaTeX, a new terminal may be needed before `pdflatex` is found.
 - On Linux with an NVIDIA card, make sure llama.cpp really uses it: `llama-server --list-devices`
@@ -78,7 +84,10 @@ Ask once for the whole list, with sizes, then install and run the doctor again.
 
 ## Phase 3: Choose and download the model
 
-The doctor lists the models that fit, best first, with the download command and what is known
+If a model is there already, set `system.grader.model` (and `system.model_dirs`, if it is not in
+`~/models`) in the config and run the doctor again; with a ✅, go on to phase 4.
+
+Otherwise, the doctor lists the models that fit, best first, with the download command and what is known
 about each. **Recommend the first**, unless:
 
 - they want plots graded: then one that can grade plots;
@@ -154,8 +163,9 @@ read everything in `demo_run/`: nobody in it is real.
   enough memory: lower `grading.concurrency`, close other programs, or take the smaller model.
   Unknown architecture: update llama.cpp.
 
-Work out the time for a class from the demo: problems graded per hour, against students times
-problems. If a class would take longer than a night or two, say so now.
+The demo's problems are short, so real ones take longer: the reference setup grades the demo
+at about 110 problems an hour and real homework at about 40. Scale the demo's speed by that,
+and by students times problems. If a class would take longer than a night or two, say so now.
 
 ## Phase 6: The first real assignment
 
@@ -163,17 +173,21 @@ Use one that is over and has been graded by hand, if there is one: then there is
 compare with, and nothing is at stake.
 
 1. **Solution** in `data/solutions/<NAME>.tex`, each problem starting with `\Prob{1}` or
-   `\section*{Problem 1}`. If theirs is different, offer to add the markers to a copy.
+   `\section*{Problem 1}`. If theirs is different, offer to add the markers to a copy. Reference figures for plots go in the same folder.
 2. **Students' template.** Their files should have the same markers, or LaTA has to guess
    where problems start. `examples/student_template.tex` can be handed out as it is.
    Existing submissions without markers: ask how the template looks, and test on a few.
 3. **Rubric**: follow [RUBRICS.md](RUBRICS.md), including its review of every figure item.
 4. **Submissions**: the professor downloads the export from Gradescope (assignment, *Review
    Grades*, *Export Submissions*) and moves the `.zip` to `data/input/inbox/`, without
-   unpacking it, for the `.tex` and, if there is one, the PDF assignment. Not on Gradescope:
+   unpacking it, for the `.tex` **and** for the PDF assignment. If students submit no PDF, set
+   `grading.pdf_assignment: false`. Not on Gradescope:
    see the folder layout in [Getting Started](../GETTING_STARTED.md#step-1-download-gradescope-submissions).
-5. **Config**: set `paths` and `assignment_name` (such as `HW1`), and `due_date` in GMT: ask
-   for the local time and convert it, minding daylight saving time.
+5. **Config**: set `paths` and `assignment_name` (such as `HW1`); `due_date` in GMT: ask for
+   the local time and convert it, minding daylight saving time, and end it in `:59` (a second
+   late costs a day); and `points_awarded_elsewhere`: every point LaTA does not count, which
+   includes plots in shadow mode. Late penalties are charged on the total. The doctor shows
+   how the rubric's points divide.
 6. **Two or three students first.** The professor runs this (it prints names), choosing one
    strong, one weak and one in between:
    ```bash
@@ -186,6 +200,10 @@ compare with, and nothing is at stake.
 8. When they are satisfied, `uv run grade.py` grades everyone. They then check a sample, more
    at first, and every report LaTA held or flagged.
 
+**If a run fails**, its logs are in `data/output/`, where you may not look. Have them read you
+the last lines without names. Run the demo again: if it fails too, the cause is the setup, and
+you can read everything in `demo_run/`; if not, it is something in that assignment's files.
+
 Do not go on until the professor says they trust the result. If they do not, stopping here is
 a good outcome.
 
@@ -194,7 +212,8 @@ a good outcome.
 Skip this if feedback will be handed out another way.
 
 - **Mac**: `email.backend: applescript` sends through the Mail app, with no password. Their
-  university account must be set up in Mail.
+  university account must be set up in Mail; put its address in
+  `email.applescript.from_account`.
 - **Otherwise SMTP**: `backend: smtp` with the university's outgoing server, port and
   encryption (its IT help pages list them). The password is asked for each time and never
   stored. Universities on Microsoft 365 or Google often block this or need an app password;
@@ -213,19 +232,23 @@ Only if they use Gradescope, and after an assignment has gone well by hand. The 
 whole term: fetches submissions, grades after the deadline, enters grades, and sends feedback
 when told to.
 
-1. Walk them through [Setting up Gradescope assignments](../USER_GUIDE.md#3-setting-up-gradescope-assignments):
+1. If the doctor says the Gradescope connection is missing, install it now (phase 2). Then walk
+   them through [Setting up Gradescope assignments](../USER_GUIDE.md#3-setting-up-gradescope-assignments):
    a `.tex` and a PDF assignment per homework, with matching titles, and one question for
    LaTA's grade. They make the changes on Gradescope.
 2. They sign in; a browser window opens and closes by itself:
    ```bash
    uv run python -m lata.gradescope login
    ```
-3. They add assignments. This asks questions in the terminal; stay with them and explain:
+3. They add assignments. It asks for the course id (the number in the course's address on
+   Gradescope) and then suggests an answer to every question, mostly right as it stands; stay
+   with them and explain:
    ```bash
    uv run python -m lata.setup_watch --config config.watch.yaml
    ```
    Then check `config.watch.yaml` with them, above all the due dates and
-   `points_awarded_elsewhere`. `watch.notify_email` is their address, and
+   `points_awarded_elsewhere`. `watch.notify_email` starts as `null`:
+   fill in their address, or LaTA's calls for attention stay on this computer.
    `auto_send_feedback` stays `false`.
 4. They run it with `--dry-run`, which changes nothing, and tell you if the counts are right:
    ```bash

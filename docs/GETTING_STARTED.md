@@ -80,19 +80,20 @@ uv run python -m lata.demo
 
 1. Log into Gradescope.
 2. Navigate to your assignment.
-3. Click "Download Submissions" and select "Download All Submissions."
+3. Open "Review Grades" and click "Export Submissions" at the bottom.
 4. Drop the `.zip` straight into `data/input/inbox/` -- do not unzip or rename it.
-5. Do the same for the `.pdf` assignment's export, if you use one for late penalties.
+5. Do the same for the `.pdf` assignment's export. (No PDF assignment? Set
+   `grading.pdf_assignment: false`.)
 
 ```
 data/input/inbox/
 ├── ME373_HW3_submissions.zip          # the .tex assignment
-└── ME373_HW3_pdf_submissions.zip      # the .pdf assignment (submission times only)
+└── ME373_HW3_pdf_submissions.zip      # the .pdf assignment (submission times, and plots if they are graded)
 ```
 
 `grade.py` unpacks these before it grades. It tells the two apart by what is inside them,
-so the order you download them in does not matter, and it keeps only the metadata from the
-PDF export, since the pipeline uses the PDFs for nothing but their submission times.
+so the order you download them in does not matter, and it unpacks the PDFs only
+if the rubric has figure sections; otherwise only their submission times matter.
 
 Re-exporting after late submissions works the same way: drop the new `.zip` in and it merges
 with what is already there (students are never dropped by a partial export), then the grader
@@ -667,16 +668,18 @@ The generated feedback PDF could not be compiled.
 
 Reasoning models sometimes get stuck re-analyzing the same content.
 
-1. Increase `repeat_penalty` to 1.5 or 1.6.
-2. Decrease `num_predict` to force earlier termination.
+1. Use a model from the [list](#grader-rubric-evaluation); LaTA sets their reasoning effort low.
+2. Lower the output limit (`num_predict` for Ollama, `max_tokens` otherwise) to end it earlier.
 3. LaTA automatically retries with anti-loop prompts on timeout.
 
 ### Grading Is Too Slow
 
-1. Use a smaller model (14B instead of 120B).
-2. Reduce `num_ctx` if your problems are short.
-3. Test on 1--2 students first, then run full batch.
-4. Check Ollama GPU utilization -- ensure the model fits in memory.
+1. Raise `grading.concurrency` (to about 4).
+2. Check that the model fits in the GPU's memory: `uv run python -m lata.doctor`, and
+   `llama_server.log` in the output folder.
+3. Test on 1--2 students first, then run the full batch overnight.
+4. Turning off `grading.injection_screen` halves the requests, and weakens the protection
+   against prompt injection.
 
 ### Missing Student Work in Feedback
 

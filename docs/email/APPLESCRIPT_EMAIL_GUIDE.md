@@ -17,7 +17,7 @@ LaTA now supports sending feedback emails through Mac Mail.app using AppleScript
 First, verify that Mail.app is properly configured:
 
 ```bash
-python src/lata/applescript_mailer.py
+uv run python src/lata/applescript_mailer.py
 ```
 
 This will check if Mail.app is running and list configured accounts.
@@ -58,13 +58,13 @@ Use the normal post-grading workflow:
 
 ```bash
 # Dry-run mode (test without sending)
-python post_grading.py send-feedback --dry-run
+uv run python post_grading.py send-feedback --dry-run
 
 # Send to a test recipient first
-python post_grading.py send-feedback --test-recipients your_email@university.edu
+uv run python post_grading.py send-feedback --test-recipients your_email@university.edu
 
 # Send to all students
-python post_grading.py send-feedback
+uv run python post_grading.py send-feedback
 ```
 
 ## How It Works
@@ -261,19 +261,19 @@ If you encounter issues:
 
 ```bash
 # 1. Grade assignments (generates PDFs)
-python grade.py
+uv run python grade.py
 
 # 2. See what would be sent
-python post_grading.py send-feedback --dry-run
+uv run python post_grading.py send-feedback --dry-run
 
 # 3. Send a test email to yourself
 uv run python -m lata.email_check --to your_email@university.edu
 
 # 4. Verify test email arrived, then send to students
-python post_grading.py send-feedback --test-recipients your_email@university.edu another_test@university.edu
+uv run python post_grading.py send-feedback --test-recipients your_email@university.edu another_test@university.edu
 
 # 5. If tests pass, send to all students
-python post_grading.py send-feedback
+uv run python post_grading.py send-feedback
 
 # 6. Check delivery report
 cat data/output/ME373_HW1_Feedback/email_delivery.yaml

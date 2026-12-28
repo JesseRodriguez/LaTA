@@ -784,7 +784,7 @@ class LatexGrader:
 
             # Flag 1: Perfect score (uncommon, worth checking)
             if total_score == max_possible and max_possible > 0:
-                self._log(f"   ⚠️  Perfect score detected for {problem_label}. Review recommended.")
+                self._log(f"   💯 Full marks for {problem_label}")
 
             # Flag 2: the student's text addresses the grader, or the model says it tried to
             # direct it (see injection.py; words in the model's reasoning are not evidence)

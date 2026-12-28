@@ -13,7 +13,8 @@ grading model that fits, and stays until the first assignment is graded. This is
   one at a time, since its wording decides which plots are accepted. In Claude Code they are
   also the skills `/setup-lata` and `/make-rubric`.
 - **New: agents are kept away from student work.** The guides forbid opening `data/input/` and
-  `data/output/`, and `.claude/settings.json` blocks Claude Code from reading them.
+  `data/output/`, and `.claude/settings.json` blocks Claude Code's file tools there (not every
+  script, so it is a safeguard rather than a guarantee).
 - **New commands** (all `uv run python -m ...`):
   - `lata.doctor` -- what this computer can run, what is missing and how to fix it, and which
     grading models fit, with what is known about each;
@@ -23,6 +24,8 @@ grading model that fits, and stays until the first assignment is graded. This is
     backslashes, values without a tolerance or not in the solution, missing reference figures;
     and makes a page of the figure items beside their reference figures;
   - `lata.email_check` -- sends you a test email.
+- **New:** `grading.pdf_assignment: false` for courses where students submit only the `.tex`;
+  until now `grade.py` refused to run without a PDF export.
 - **Changed: a missing plot can be made up in corrections** if the student attempted the
   sub-problem it belongs to (scored anything on it, such as the good-faith item).
 - **Fixed:** in corrections, sub-parts such as "Problem 2 (a)(i)" and "(a)(ii)" were treated as
@@ -37,7 +40,10 @@ grading model that fits, and stays until the first assignment is graded. This is
   (`examples/student_template.tex`); model advice brought up to date.
 - Tests run in parallel (`tests/run_all.py`).
 
-**Tested:** the demo with the reference model on the reference Mac. The models suggested for
+**Tested:** the demo with the reference model on the reference Mac (51 of 51 rubric items as
+expected). Fresh agents followed both guides, one through a setup with a simulated professor,
+one writing a rubric for a past homework: graded with it, 8 submissions scored within 5
+percentage points of what the instructor's own rubric gave them (2.7 on average). The models suggested for
 smaller computers, and Linux with NVIDIA cards, have not been run with this release.
 
 **Upgrading.** `git pull`, then `uv sync --extra gradescope` (plain `uv sync` removes the

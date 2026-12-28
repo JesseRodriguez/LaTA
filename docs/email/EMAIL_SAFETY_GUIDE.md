@@ -8,7 +8,7 @@ This guide ensures you safely send feedback emails to students without accidenta
 
 ### 1. Pre-Send Confirmation (Automatic)
 
-When you run `python post_grading.py send-feedback`, the system will:
+When you run `uv run python post_grading.py send-feedback`, the system will:
 
 1. **Show you a preview** of all emails that will be sent
 2. **Display the mapping** of student names → emails → PDF files
@@ -46,10 +46,10 @@ Send emails to only specific test addresses first:
 
 ```bash
 # Send ONLY to yourself
-python post_grading.py send-feedback --test-recipients your_email@university.edu
+uv run python post_grading.py send-feedback --test-recipients your_email@university.edu
 
 # Send to a few test addresses
-python post_grading.py send-feedback --test-recipients email1@university.edu email2@university.edu
+uv run python post_grading.py send-feedback --test-recipients email1@university.edu email2@university.edu
 ```
 
 **The confirmation prompt is SKIPPED in test mode** (faster testing).
@@ -59,7 +59,7 @@ python post_grading.py send-feedback --test-recipients email1@university.edu ema
 Simulate sending without actually sending anything:
 
 ```bash
-python post_grading.py send-feedback --dry-run
+uv run python post_grading.py send-feedback --dry-run
 ```
 
 Shows what would be sent, but doesn't actually send any emails.
@@ -74,7 +74,7 @@ The system tracks which emails have been sent and automatically skips them:
 
 To resend to everyone (e.g., after fixing PDFs):
 ```bash
-python post_grading.py send-feedback --force-resend
+uv run python post_grading.py send-feedback --force-resend
 ```
 
 ## Recommended Safety Workflow
@@ -84,7 +84,7 @@ python post_grading.py send-feedback --force-resend
 Run the verification script first:
 
 ```bash
-python verify_email_mappings.py
+uv run python verify_email_mappings.py
 ```
 
 This will:
@@ -99,7 +99,7 @@ This will:
 
 Optional: Export verification report to CSV:
 ```bash
-python verify_email_mappings.py --output-csv verification_report.csv
+uv run python verify_email_mappings.py --output-csv verification_report.csv
 ```
 
 Then review the CSV in Excel/Numbers to visually verify the mappings.
@@ -122,7 +122,7 @@ Send to yourself using a real student's PDF:
 # First, find a student email in your export
 # Then send ONLY to yourself, not to the student
 
-python post_grading.py send-feedback --test-recipients your_email@university.edu
+uv run python post_grading.py send-feedback --test-recipients your_email@university.edu
 ```
 
 Verify:
@@ -138,7 +138,7 @@ Verify:
 Pick 2-3 students you know well (TAs, friends in the class, etc.):
 
 ```bash
-python post_grading.py send-feedback --test-recipients \
+uv run python post_grading.py send-feedback --test-recipients \
     ta@university.edu \
     friend@university.edu \
     another_test@university.edu
@@ -154,7 +154,7 @@ Ask them to verify:
 Once all tests pass:
 
 ```bash
-python post_grading.py send-feedback
+uv run python post_grading.py send-feedback
 ```
 
 **You will see the confirmation prompt** showing all students who will receive emails.
@@ -221,7 +221,7 @@ The verification script checks for:
 **Solution**:
 1. Check `data/output/failed_submissions.yaml` for grading errors
 2. Manually grade those students or fix errors
-3. Re-run `python grade.py` for those students
+3. Re-run `uv run python grade.py` for those students
 4. Then send emails
 
 ### Issue: "Accidentally sent to wrong student"
@@ -278,7 +278,7 @@ If you start sending and realize there's an issue:
 
 Before sending feedback emails to students:
 
-- [ ] Run `python verify_email_mappings.py` - all checks pass?
+- [ ] Run `uv run python verify_email_mappings.py` - all checks pass?
 - [ ] Run `uv run python -m lata.email_check --to your_email@university.edu` - test email received?
 - [ ] Review verification report CSV (if exported)
 - [ ] Test with `--test-recipients your_email@university.edu` - correct PDF received?

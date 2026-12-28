@@ -93,16 +93,17 @@ def main():
     # Check for required PDF metadata file
     pdf_metadata_path = export_dir / 'pdf_submission_metadata.yml'
 
-    if not pdf_metadata_path.exists():
+    if not pdf_metadata_path.exists() and config['grading'].get('pdf_assignment', True):
         print(f"❌ ERROR: PDF submission metadata not found!")
         print(f"   Expected: {pdf_metadata_path}")
-        print(f"   This file is required for accurate timestamp tracking and versioning.")
         print(f"   Late penalties use the later of the .tex and .pdf submission times.")
         print(f"   Drop the .pdf assignment's Gradescope export into {inbox_dir}/, or place")
         print(f"   its submission_metadata.yml at the path above.")
-        return
+        print(f"   If students submit only a .tex file, set grading.pdf_assignment: false in {config_path}.")
+        sys.exit(1)
 
-    grade_assignment(config, config_path, options)
+    if grade_assignment(config, config_path, options).error:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

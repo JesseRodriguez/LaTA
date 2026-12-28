@@ -83,8 +83,8 @@ nor graded).
 ## Getting submissions in
 
 With `source: gradescope`, LaTA fetches them: each check downloads the grades CSV of the
-`.tex` and PDF assignments (PDF submission times come from it, so PDFs are never
-downloaded), and exports the `.tex` assignment when its submissions have changed.
+`.tex` and PDF assignments (PDF submission times come from it; the PDFs themselves are
+downloaded only when the rubric has figure sections), and exports the `.tex` assignment when its submissions have changed.
 
 Without it, exports come from an inbox: download the Gradescope export `.zip` files into
 `data/input/inbox/<assignment name>/`, e.g. `data/input/inbox/ME461_HW1/`. Drop in both

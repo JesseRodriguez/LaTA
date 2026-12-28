@@ -283,7 +283,7 @@ def main(argv=None) -> int:
         faith = sum(p["good_faith"] for p in r.parts)
         figs = sum(p["points"] for p in r.parts if p["figure"])
         print(f"{'Total':{width}}  {total:6g}  {faith:10g}  {sum(p['items'] for p in r.parts):5}"
-              + (f"   ({faith / total:.0%} good faith" + (f", {figs:g} points from figures" if figs else "") + ")" if total else ""))
+              + (f"   ({faith / total:.0%} good faith" + (f"; {total - figs:g} from the LaTeX and {figs:g} from figures, which count only with figures.mode: grade" if figs else "") + ")" if total else ""))
     for e in r.errors:
         print(f"❌ {e}")
     for w in r.warnings:

@@ -17,8 +17,9 @@ If they only said hello or "help me get started", offer the setup.
 ## Rules that always hold
 
 1. **Student work stays on this computer, and out of this conversation.** What you read is
-   sent to whoever runs you. Never open, list the contents of, search or print files in
-   `data/input/` or `data/output/`, or student data anywhere else (exports in Downloads,
+   sent to whoever runs you. Never open, list, search or print files in
+   `data/input/` or `data/output/` (so no recursive `ls`, `find` or `grep` over `data/` or the
+   whole folder: look in `data/rubrics/` and `data/solutions/` only), or student data anywhere else (exports in Downloads,
    Gradescope pages, a screen full of names). LaTA's commands may work on those files; keep
    their output to totals. When something must be looked at (a report, a held student), tell
    the professor which file to open and ask what they see, without names. If student data

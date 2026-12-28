@@ -70,6 +70,9 @@ state = lambda checks, area: {c["status"] for c in checks if c["area"] == area}
 check(state(diagnose(), "Config") == {"todo"}, "no config yet is a step to do, not a fault")
 check(state(diagnose("a: [1"), "Config") == {"missing"}, "a config that is not YAML is")
 check(state(diagnose((ROOT / "config.example.yaml").read_text().replace("Qwen3.8-Flash-Next\"", "no-such-model\"")), "Grading model") == {"missing"}, "the example config names a model that has to be downloaded")
+r = C.check(D.DEMO / "rubric.yaml", D.DEMO / "solution.tex")
+say = lambda mode: doctor.points(r, {"grading": {"figures": {"mode": mode}}})
+check(say("shadow").startswith("18 points; 5 more") and say("grade") == "23 points, 5 of them for plots", "plots that do not count yet are not added to the points")
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
     code = doctor.main(["--config", "config.yaml", "--json"])

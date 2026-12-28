@@ -156,6 +156,7 @@ def main(argv=None) -> int:
     (folder / "config.yaml").write_text(yaml.safe_dump(config))
     home = Path.cwd()
     os.chdir(folder)
+    print(f"📁 Everything is written to {folder}; file names below are inside it.\n")
     started = time.time()
     try:
         result = grade_assignment(config, "config.yaml", GradingOptions(concurrency=config["grading"]["concurrency"], dashboard=False))

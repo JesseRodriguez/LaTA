@@ -112,10 +112,10 @@ Next steps:
   3. Check Mail.app Sent folder to confirm
 
 If everything looks good, run the verification script:
-  python verify_email_mappings.py
+  uv run python verify_email_mappings.py
 
 Then test with a few students:
-  python post_grading.py send-feedback --test-recipients email1 email2
+  uv run python post_grading.py send-feedback --test-recipients email1 email2
 ```
 
 **Test email received successfully!**

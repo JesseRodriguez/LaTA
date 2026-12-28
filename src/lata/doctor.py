@@ -39,6 +39,7 @@ from typing import List, Optional
 import yaml
 
 from lata import models
+from lata.rubric import figure_settings
 from lata.serving import DEFAULT_MODEL_DIRS, find_llama_server, gguf_candidates, ollama_candidates, resolve_model, sees_images
 
 MARK = {"ok": "✅", "missing": "❌", "warning": "⚠️ ", "todo": "⬜"}      # todo: a later step, not a fault
@@ -113,8 +114,18 @@ def check_latex(template: Path = Path("templates/feedback_report.tex")) -> Check
 
 def _paths(config: dict):
     for a in config.get("assignments") or [{}]:
-        yield a.get("name"), {**(config.get("paths") or {}), **(a.get("paths") or {}),
-                              **{k: a[k] for k in ("rubric_file", "solution_file") if a.get(k)}}
+        yield (a.get("name"), {**(config.get("paths") or {}), **(a.get("paths") or {}),
+                               **{k: a[k] for k in ("rubric_file", "solution_file") if a.get(k)}}, a.get("grading") or {})
+
+
+def points(report, config: dict) -> str:
+    """The rubric's points, and whether its plots count."""
+    plots = sum(p["points"] for p in report.parts if p["figure"])
+    written = sum(p["points"] for p in report.parts) - plots
+    mode = figure_settings(config)["mode"]
+    if not plots or mode == "grade":
+        return f"{written + plots:g} points" + (f", {plots:g} of them for plots" if plots else "")
+    return f"{written:g} points; {plots:g} more for plots do not count (figures.mode: {mode}), so they belong in points_awarded_elsewhere"
 
 
 def check_config(path: Path, config: Optional[dict], error: str) -> List[Check]:
@@ -123,7 +134,7 @@ def check_config(path: Path, config: Optional[dict], error: str) -> List[Check]:
     if config is None:
         return [Check("Config", "todo", f"{path} does not exist yet", "cp config.example.yaml config.yaml, then fill it in")]
     out = [Check("Config", "ok", f"{path} read")]
-    for name, p in _paths(config):
+    for name, p, grading in _paths(config):
         rubric = Path(p.get("rubrics_dir") or "data/rubrics") / str(p.get("rubric_file"))
         solution = Path(str(p.get("solution_file")))
         lost = [str(f) for f in (rubric, solution) if not f.is_file()]
@@ -136,7 +147,7 @@ def check_config(path: Path, config: Optional[dict], error: str) -> List[Check]:
         r = check(rubric, solution, figures)
         how = f"uv run python -m lata.check_rubric {rubric} --solution {solution}"
         out.append(Check("Assignment", "missing", f"{name or rubric.name}: {len(r.errors)} error(s) in the rubric: {r.errors[0]}", how) if r.errors
-                   else Check("Assignment", "ok", f"{name or rubric.name}: rubric fits the solution, {sum(x['points'] for x in r.parts):g} points"))
+                   else Check("Assignment", "ok", f"{name or rubric.name}: rubric fits the solution, {points(r, {**config, 'grading': {**(config.get('grading') or {}), **grading}})}"))
     email = config.get("email") or {}
     if email.get("backend", "smtp") == "smtp" and not email.get("smtp_server"):
         out.append(Check("Email", "todo", "no way to send email set up yet", "docs/email/EMAIL_QUICK_START.md"))
@@ -161,7 +172,7 @@ def check_models(config: dict, hw: dict) -> List[Check]:
     except RuntimeError:
         pass
     ollama = ollama_candidates(host)
-    if shutil.which("ollama") or ollama:
+    if ollama or (shutil.which("ollama") and not server):
         out.append(Check("Model server", "ok", f"Ollama, {len(ollama)} model(s)" if ollama else "Ollama is installed; it has no models, or is not running"))
     if not out:
         out.append(Check("Model server", "missing", "no model server (llama.cpp, or Ollama)", {
@@ -175,7 +186,9 @@ def check_models(config: dict, hw: dict) -> List[Check]:
         if name and any(c.name == name for c in ollama):
             out.append(Check("Grading model", "ok", f"{name} (Ollama)"))
         else:
-            out.append(Check("Grading model", "todo", "no grading model chosen yet", "set system.grader.model in the config; suggestions below"))
+            here = [c.describe() for c in ollama + gguf_candidates(dirs)]
+            out.append(Check("Grading model", "todo", "no grading model chosen yet" + (f"; on this computer: {'; '.join(here)}" if here else
+                             f"; none found in Ollama or {', '.join(map(str, dirs))}"), "set system.grader.model in the config; suggestions below"))
         return out
     try:
         found = resolve_model(grader["model"], host, dirs)
@@ -260,6 +273,9 @@ def main(argv=None) -> int:
     print(f"   {hw['gpu'] or 'no known GPU'}" + (f": about {hw['gpu_gb']:.0f} GB usable for a model" if hw["gpu_gb"] else "") + "\n")
     for c in d["checks"]:
         print(f"{MARK[c['status']]} {c['area']}: {c['message']}" + (f"\n      → {c['fix']}" if c["fix"] else ""))
+    if any(c["area"] == "Grading model" and c["status"] == "ok" for c in d["checks"]):
+        print("\nYou have a grading model. Others that fit: --json")
+        return int(failed)
     print("\nGrading models that fit this computer, best first:")
     for m in d["suggested_models"]:
         room = "" if m["weights_gb"] + 10 < hw["disk_free_gb"] else "  ⚠️  not enough disk space"

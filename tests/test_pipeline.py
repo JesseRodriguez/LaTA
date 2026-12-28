@@ -38,4 +38,22 @@ try:
 except KeyError as e:
     ok = False
 check(ok, "a model named only with grader.model does not stop grade.py")
+import runpy, sys, zipfile
+def texonly(c):
+    c['paths'].update(export_dir="data/input/HWN", rubric_file="HWN_rubric.yaml", solution_file="data/solutions/HWN-SOLUTION.tex")
+    c['grading'].update(assignment_name="HWN", pdf_assignment=False)
+    c['grading']['late_penalties'].update(enabled=True, penalty_per_day=0.2, due_date="2026-09-30 09:00:00", points_awarded_elsewhere=0)
+def cli():
+    sys.argv = ["grade.py"]
+    try:
+        runpy.run_path(str(fx.LATA / "grade.py"), run_name="__main__")
+        return 0
+    except SystemExit as e:
+        return e.code
+wd = fx.workdir(texonly); fx.assets("HWN"); fx.patch_grader()
+fx.tex_zip("data/input/inbox/t.zip", {1: ("Jane Doe", "1", "2026-09-30 10:00:00")})
+fx.check(cli() == 0 and yaml.safe_load(open("data/output/HWN_Feedback/grading_metadata.yaml"))["Jane_Doe"]["late_penalty"] == 0.2,
+         "pdf_assignment: false grades .tex files alone, late by their own time")
+cfg = yaml.safe_load(open("config.yaml")); del cfg["grading"]["pdf_assignment"]; yaml.safe_dump(cfg, open("config.yaml", "w"))
+fx.check(cli() == 1, "otherwise a missing PDF export stops the run, with an exit code that says so")
 fx.done()

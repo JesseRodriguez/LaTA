@@ -77,8 +77,8 @@ you; has you check the first graded reports; and, if you want, connects Gradesco
 Later, for each assignment: *"Make a rubric for HW3 from this assignment and solution."*
 
 **Student work stays private.** Grading happens on your computer. The agent itself runs on its
-provider's servers, so it is instructed never to open student files (and Claude Code is
-blocked from reading those folders). Do not paste student work into the conversation, and sign
+provider's servers, so it is instructed never to open student files (and Claude Code's
+file tools are blocked in those folders). Do not paste student work into the conversation, and sign
 in to Gradescope and email yourself when it asks you to. The instructions it follows are in
 [AGENTS.md](AGENTS.md) and [docs/agents/](docs/agents/), if you want to read them first.
 
@@ -251,7 +251,7 @@ LaTA/
 
 - **All inference is local.** Student work is graded by a model server on your machine (llama.cpp or Ollama on localhost) and is never sent to an LLM service.
 - **Gradescope access is yours, and limited.** The Gradescope integration talks only to gradescope.com, as you, through a session you sign in to yourself; LaTA never sees your password. The session is stored in `~/.lata/gradescope-profile/session.json`, readable only by you. LaTA's writes are limited to saving the LaTA question's grade and posting grades to Canvas when you `send`; it never publishes, changes settings or deletes anything.
-- **Coding agents are kept away from student work.** An agent that sets LaTA up runs on its provider's servers, so AGENTS.md forbids opening `data/input/` and `data/output/`, and `.claude/settings.json` blocks Claude Code from reading them. That is a safeguard, not a guarantee: do not ask an agent to look at student files.
+- **Coding agents are kept away from student work.** An agent that sets LaTA up runs on its provider's servers, so AGENTS.md forbids opening `data/input/` and `data/output/`, and `.claude/settings.json` blocks Claude Code's file tools, and shell commands such as `cat`, there. A script could still read them, so this is a safeguard, not a guarantee: do not ask an agent to look at student files.
 - **Student data is git-ignored.** The `data/` directories containing submissions, output, and solutions are excluded from version control by default, as are `config.yaml` and other per-course `config.*.yaml` files.
 - **Prompt injection defenses** are layered on the assumption that students have read this code: comments and hidden blocks removed from what the model sees, per-request random delimiters, a scan of the raw submission that sees through common disguises and hidden text, the grading model's own marker, an independent screening request, and reference values withheld from hints. Flagged reports are held for review, and `python -m lata.injection scan` checks past submissions. See the [Getting Started guide](docs/GETTING_STARTED.md#prompt-injection-security).
 - **Anonymization** is available via `anonymize: true` in the configuration.

@@ -130,6 +130,11 @@ grading:
     hold: doubts        # in grade mode, hold reports for: doubts | deductions (any points off a
                         # figure, too) | none
 
+  # Students also submit a PDF, in a Gradescope assignment of its own (recommended: late
+  # penalties use the later of the two times, and plots are graded from it). Set to false if
+  # they submit only the .tex file.
+  pdf_assignment: true
+
   # Late penalty configuration
   late_penalties:
     enabled: true                          # Set to false to disable late penalty calculation
@@ -167,6 +172,8 @@ grading:
 email:
   # How email is sent: applescript (a Mac's Mail app, no password needed) or smtp
   backend: smtp
+  # applescript:
+  #   from_account: "you@university.edu"   # the account in Mail to send from; asked for if not set
 
   # For smtp: your university's outgoing mail server (its IT help pages say which).
   # Test with: uv run python -m lata.email_check --to you@university.edu
@@ -277,54 +284,4 @@ email:
 #     enter_grades: true          # put LaTA's points off on the PDF assignment's largest question
 #     canvas_sync: true           # post grades to Canvas when you `send`
 
-# ------------------------------------------------------------------------------------
-# HOW ERROR RECOVERY WORKS:
-# ------------------------------------------------------------------------------------
-#
-# 1. JSON Schema Errors (e.g., LLM outputs "The student scored 5/10" instead of JSON):
-#    - LaTA saves the broken response to data/debug/StudentID/ProblemLabel/
-#    - If retry_on_schema_error=true, LaTA retries with an enhanced prompt that:
-#      * Warns the LLM about the specific error that occurred
-#      * Emphasizes the need to output valid JSON
-#      * Provides the previous error message for context
-#    - After max_retries attempts, the failure is logged to failed_submissions.yaml
-#    - You can manually review and grade these submissions later
-#
-# 2. LaTeX Compilation Errors (e.g., unescaped % sign in student hint):
-#    - LaTA parses the .log file to extract error messages
-#    - If fix_latex_errors=true, LaTA:
-#      * Sends the broken .tex file + error log to the LLM
-#      * Asks the LLM to fix ONLY formatting issues (not content)
-#      * Retries PDF compilation with the fixed LaTeX
-#    - Original broken .tex files are saved to data/output/logs/ for debugging
-#    - After latex_fix_max_retries attempts, LaTA gives up and:
-#      * Returns a partial PDF if one was generated
-#      * Returns None if compilation completely failed
-#
-# ------------------------------------------------------------------------------------
-# TROUBLESHOOTING TIPS:
-# ------------------------------------------------------------------------------------
-#
-# Problem: Grading is too slow
-#   - Grade several problems at once: raise grading.concurrency (and OLLAMA_NUM_PARALLEL)
-#   - Check that the model server uses the GPU (llama_server.log in the output folder)
-#
-# Problem: LLM gives inconsistent grades
-#   - Decrease temperature (try 0.05 or 0.0)
-#   - Increase num_ctx for longer problems
-#   - Add more specific REJECT conditions in rubric
-#   - Use a stronger reasoning model
-#
-# Problem: JSON parsing errors
-#   - Enable retry_on_schema_error: true
-#   - Check data/debug/ to see what the model actually output
-#   - Try a different model (some are better at JSON than others)
-#   - Consider using instructor library for strict schema enforcement (advanced)
-#
-# Problem: LaTeX compilation fails frequently
-#   - Enable fix_latex_errors: true
-#   - Check data/output/logs/ for specific errors
-#   - Review templates/feedback_report.tex for custom LaTeX packages
-#   - Ensure pdflatex is properly installed
-#
-# ------------------------------------------------------------------------------------
+# When something goes wrong: docs/GETTING_STARTED.md, "Troubleshooting"

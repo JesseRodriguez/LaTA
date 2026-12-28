@@ -5,6 +5,11 @@ grades with. The style below is the one that has worked best over two courses. A
 example, with a plot, is in [`examples/demo/`](../../examples/demo): assignment, solution,
 rubric and what the rubric should catch.
 
+In a trial, an agent that had only this guide and a solution wrote a 66-point rubric (plus a
+plot) for a homework that had already been graded with the instructor's own. Graded again with
+the agent's rubric, 8 submissions scored within 5 percentage points of the original every time,
+2.7 on average. That is one homework; the review below still matters.
+
 You need the **assignment**, the **reference solution** (`.tex`) and, for each plot, a
 **correct figure** (PDF or PNG). Never open anything in `data/input/` or `data/output/`:
 those hold student work. If the professor wants the rubric adjusted after grading, ask them
@@ -33,9 +38,13 @@ Knowing this explains every rule below.
    something looks wrong or two values disagree, stop and ask; do not write around it.
 3. **Ask the professor**, in one message, only what the files do not answer. Usually:
    - points per part, if the assignment does not say (offer a split);
-   - the tolerance on numbers (offer 5 percent);
+   - the tolerance on numbers (offer 5 percent, tighter where a wrong answer lies close by);
+   - whether a later value that follows correctly from an earlier mistake earns its points
+     (offer no: the method items already reward it);
+   - whether a correct final answer without work earns the method items (offer no);
    - other methods, assumptions or conventions to accept, if you can see that there are any;
-   - whether plots are to be graded, and a correct figure for each.
+   - whether plots are to be graded, a correct figure for each, and how the part's points are
+     split between the written work and the plot (offer a split).
 4. **Write** `data/rubrics/<NAME>_rubric.yaml`.
 5. **Check it**, and fix every error. Look at each warning; some will be fine as they are.
    ```bash
@@ -74,8 +83,10 @@ Knowing this explains every rule below.
 
 ## What good items look like
 
-**Size.** Three to six items per part, 1 point each, 2 for the main result; 20 to 30 words
-in a description. Items follow the order of the solution.
+**Size.** Usually three to six items per part, 1 point each, 2 for the main result; 20 to 30
+words in a description. A part worth more than about 8 points gets more items (up to ten or
+so), not bigger ones: a 5-point item is 5 points lost for one slip. Items follow the order of
+the solution.
 
 **One check per item, phrased "Did the student ...?"** Give the method, an intermediate
 value, the final value and the interpretation an item each, so that one slip costs one item.
@@ -92,10 +103,14 @@ value, the final value and the interpretation an item each, so that one slip cos
 
 - **Numbers need the value and a tolerance.** Name exceptions: temperatures compared in
   kelvin, a value that must be exact, an integer.
-- **Do not charge twice for one mistake.** Let the method item stand when the number is wrong
-  ("Judge the method only; the numerical value is graded separately"), and consider accepting
-  a later value that follows correctly from the student's earlier one, if the professor wants
-  that: "or a value that follows correctly from the student's own result in part (a)".
+- **No likely wrong answer may fall inside the tolerance.** Work out what the common mistakes
+  give. If forgetting a correction gives 1916 where 1954 is right, 5 percent accepts it; use
+  1 percent there, and tell the professor why.
+- **Do not charge the method for a wrong number**: "Judge the method only; the numerical value
+  is graded separately." Whether later values may carry an earlier mistake is the professor's
+  choice, and the item should say which: "or a value that follows correctly from the
+  student's own result in part (a)", or "A value that differs because of an earlier mistake
+  does not meet this item."
 - **If a correct final answer is enough, say so**: "If the student found the exit temperature
   correctly, that is sufficient as well." Otherwise a student who skipped a step loses it.
 - **If words are enough, say so**: "A correct explanation in words is sufficient; no equation
@@ -103,8 +118,8 @@ value, the final value and the interpretation an item each, so that one slip cos
 - **Accept what is right but different**: other symbols, sign conventions, units, an
   algebraic rearrangement, a table instead of a hand calculation.
 
-**Good faith.** Every part ends with a good-faith item, worth about a third of the part's
-points (at least 1). A student who tried then keeps something and can make up the rest in
+**Good faith.** Every part ends with a good-faith item, worth about a third of the points of
+that written section (at least 1; a plot's own section is not counted and has none). A student who tried then keeps something and can make up the rest in
 corrections; one who left it blank gets 0.
 
 **Avoid**: "Is the answer correct?" (which, how close?); "clear", "neat", "well organized";
@@ -146,15 +161,21 @@ over LaTA's mistakes, this was behind most of the plots it should not have accep
    wrong branch, log for linear, only one of two curves). Each must break at least one phrase
    of your description.
 3. **Give values that can be read off the axes, each with a range**: "about 61 (60 to 62)",
-   "a slope of -2 (-1.7 to -2.3)". Read them off the solution's numbers, not by eye.
+   "a slope of -2 (-1.7 to -2.3)". Take them from the solution's numbers, not by eye. If a
+   sketch without numbers is acceptable, describe the shape and order first and add "if the
+   axis has numbers, ...".
 4. **Say what may differ**: units, axis range, colors, extra curves, one plot or several.
    Without this, a correct but different plot can fail.
-5. **One item per thing**, with "Plot attached." first. If nothing is attached, every item of
+5. **One item per thing**, with "Plot attached." first. If there are more things than points,
+   leave out the least important or ask for another point; do not pack them into one item. If nothing is attached, every item of
    the section is lost, so the section's points are the price of a missing plot.
 6. **Write as statements** ("The curve starts at ..."), not about the student.
 7. **Formatting only as facts** anyone would agree on: "both axes are labeled", "the two
    curves can be told apart". Not "readable", "neat" or exact counts of points.
 8. **No answers in `asked`**: what it says may be repeated to students in hints.
+9. **Keep written and figure items apart.** The written section is graded without seeing the
+   figure, and the figure section without the LaTeX. A conclusion students may write on the
+   plot itself ("state 3 is the sonic point") belongs in the figure section.
 
 In corrections, a missing plot can be made up if the student attempted the written part it
 belongs to, so give that part (here `Problem 2 (b)`) its own section with a good-faith item.
@@ -179,6 +200,11 @@ have no time now, leave `grading.figures.mode: shadow` (the default), in which f
 no grade, and tell them that is why.
 
 ## Hand over
+
+If the rubric has figure sections, say plainly **whether they count yet**. In shadow mode (the
+default) LaTA's total leaves them out and the professor still grades those plots by hand; to
+count them, set `grading.figures.mode: grade` and follow
+[the workflow table](../FIGURES.md#what-changes-in-your-workflow).
 
 Give the professor the point table, the list of anything you decided for them (tolerances,
 accepted alternatives, point splits), and the advice to grade two or three real submissions
