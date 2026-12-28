@@ -28,7 +28,8 @@ pdf_submission_metadata.yml so the ingestor could find it. This does that:
 Each archive is identified by what is inside it rather than by its name, so which file you
 downloaded first does not matter. The .tex export is unpacked in full; from the .pdf export
 only submission_metadata.yml is taken, since the pipeline uses the PDFs for nothing but
-their submission times -- that alone avoids copying hundreds of megabytes of PDFs.
+their submission times -- that alone avoids copying hundreds of megabytes of PDFs. When the rubric
+grades figures (see rubric.py) the PDFs are needed too, and go to pdfs/<submission id>.pdf.
 
 Re-exporting after late submissions works: drop the new archive in and it merges into the
 same directory, and the grader skips students it has already finished. Archives whose
@@ -37,6 +38,7 @@ contents are already unpacked are left alone, so running twice costs nothing.
 
 import hashlib
 import json
+import re
 import shutil
 import zipfile
 from dataclasses import dataclass, field
@@ -46,6 +48,7 @@ from typing import List, Optional
 MANIFEST = ".inbox_manifest.json"
 METADATA_NAME = "submission_metadata.yml"
 PDF_METADATA_NAME = "pdf_submission_metadata.yml"
+PDF_DIR = "pdfs"                          # <export_dir>/pdfs/<submission id>.pdf
 
 
 @dataclass
@@ -100,7 +103,19 @@ def inspect_archive(path: Path) -> Archive:
                    tex_count=tex, pdf_count=pdf)
 
 
-def _safe_members(z: zipfile.ZipFile, root: str, want_tex_export: bool):
+def pdf_member_id(rel: str) -> Optional[str]:
+    """The submission a PDF in the PDF assignment's export belongs to: it is either
+    submission_123/anything.pdf or submission_123.pdf (or 123.pdf)."""
+    if not rel.lower().endswith(".pdf"):
+        return None
+    for part in Path(rel).parts:
+        m = re.fullmatch(r"(?:submission_)?(\d+)(?:\.pdf)?", part, re.IGNORECASE)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _safe_members(z: zipfile.ZipFile, root: str, want_tex_export: bool, want_pdfs: bool = False):
     """Members to extract, with their destination path relative to the export directory.
 
     Refuses absolute paths, parent traversal and symlinks, so a malformed or hostile
@@ -125,7 +140,10 @@ def _safe_members(z: zipfile.ZipFile, root: str, want_tex_export: bool):
         if (info.external_attr >> 16) & 0o170000 == 0o120000:      # symlink
             continue
         if not want_tex_export and Path(rel).name != METADATA_NAME:
-            continue                                               # PDF export: metadata only
+            pid = pdf_member_id(rel) if want_pdfs else None
+            if pid is None:
+                continue                                           # PDF export: metadata only
+            rel = f"{PDF_DIR}/{pid}.pdf"
         yield info, rel
 
 
@@ -168,13 +186,13 @@ def _merge_metadata(existing: Path, incoming_bytes: bytes) -> tuple:
     return added, updated, len(current)
 
 
-def _extract(archive: Archive, dest: Path, want_tex_export: bool) -> tuple:
+def _extract(archive: Archive, dest: Path, want_tex_export: bool, want_pdfs: bool = False) -> tuple:
     """Extract an archive into `dest`. Returns (files_written, added, updated, total)."""
     dest.mkdir(parents=True, exist_ok=True)
     meta_name = METADATA_NAME if want_tex_export else PDF_METADATA_NAME
     count = added = updated = total = 0
     with zipfile.ZipFile(archive.path) as z:
-        for info, rel in _safe_members(z, archive.root, want_tex_export):
+        for info, rel in _safe_members(z, archive.root, want_tex_export, want_pdfs):
             if Path(rel).name == METADATA_NAME:
                 with z.open(info) as src:
                     added, updated, total = _merge_metadata(dest / meta_name, src.read())
@@ -201,11 +219,12 @@ def _count_submissions(export_dir: Path) -> int:
         return 0
 
 
-def prepare_from_inbox(inbox_dir, export_dir, quiet: bool = False) -> Optional[InboxResult]:
+def prepare_from_inbox(inbox_dir, export_dir, quiet: bool = False, want_pdfs: bool = False) -> Optional[InboxResult]:
     """Unpack any Gradescope archives sitting in `inbox_dir` into `export_dir`.
 
     Returns None when the inbox is absent or holds nothing new, so the caller just uses
-    whatever is already in export_dir.
+    whatever is already in export_dir. want_pdfs: also unpack the students' PDFs, for
+    grading figures.
     """
     inbox = Path(inbox_dir).expanduser()
     export_dir = Path(export_dir)
@@ -233,6 +252,8 @@ def prepare_from_inbox(inbox_dir, export_dir, quiet: bool = False) -> Optional[I
     for path in archives:
         info = inspect_archive(path)
         digest = _sha256(path)
+        if want_pdfs and info.kind == "pdf":
+            digest += "+pdfs"                     # unpacked before figures were graded: unpack again
         if manifest.get(path.name) == digest:
             log(f"   ↩︎  {path.name}: already unpacked")
             continue
@@ -253,9 +274,11 @@ def prepare_from_inbox(inbox_dir, export_dir, quiet: bool = False) -> Optional[I
             msg = (f"   ✅ {info.path.name}: {added} new submission(s), {updated} already known "
                    f"-> {export_dir}")
         else:
-            n, added, updated, total = _extract(info, export_dir, want_tex_export=False)
+            n, added, updated, total = _extract(info, export_dir, want_tex_export=False, want_pdfs=want_pdfs)
             msg = (f"   ✅ {info.path.name}: submission times for {added + updated} submission(s) "
-                   f"-> {PDF_METADATA_NAME} (skipped {info.pdf_count} PDFs, only the times are used)")
+                   f"-> {PDF_METADATA_NAME} "
+                   + (f"and {n - 1} PDF(s) for grading figures" if want_pdfs else
+                      f"(skipped {info.pdf_count} PDFs, only the times are used)"))
             if n == 0:
                 msg = f"   ⚠️  {info.path.name}: no {METADATA_NAME} found inside"
         log(msg)

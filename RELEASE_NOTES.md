@@ -1,5 +1,39 @@
 # Release Notes
 
+## v2.2.0 -- Plots and sketches
+
+LaTA can grade the figures in a student's PDF. It is in **shadow mode** by default: nothing
+it decides about a figure reaches a report or a grade until you set `grade`.
+[Grading Plots and Sketches](docs/FIGURES.md) has the setup, advice on rubric items and the
+test results.
+
+- **New:** a rubric section with a `figure:` entry is graded from the plots, diagrams or
+  sketches in the student's PDF, against a reference figure. LaTA finds the figures itself;
+  students do not mark pages. Needs a grading model that accepts images.
+- **New:** `grading.figures.mode: off | shadow | grade`, and `hold: doubts | deductions | none`
+  for which reports wait for a person.
+- **New:** `figures_review.html` in the output folder shows each figure beside what LaTA read
+  off it and what it decided.
+- **New:** the watcher downloads the PDFs of students it is about to grade when the rubric has
+  figure sections; with the inbox, PDF exports are unpacked.
+- Text inside figures goes through the prompt-injection checks.
+- **Fixed:** in corrections, two rubric sections of one part ("Problem 1 (c)" and "Problem 1
+  (c) plot") were treated as the same section, so a zero on one blocked recovery on the other.
+- **Fixed:** problems graded before a restart were graded again when LaTA had started the
+  model server itself, because the server's port was part of the saved result's key.
+- **Fixed:** `grade.py` stopped with `KeyError: 'model_name'` when the config named the model
+  only with `grader.model`. The watcher was not affected.
+
+**How well it works.** Against TA grading of 177 plot problems from students not used for
+tuning, it made 103 of the TAs' 144 deductions (72%) and 15 the TAs did not in 638 credited
+items (2.4%). When it is wrong it is usually lenient. Items about formatting did not work
+(2 of 11). Hand-drawn sketches are essentially untested.
+
+**Upgrading.** `uv sync` (adds PyMuPDF). Rubrics without `figure:` entries grade exactly as
+before. Problems graded by an earlier version with a server LaTA started are graded once more
+if you resume that run. In `grade` mode, take the figure points out of
+`late_penalties.points_awarded_elsewhere`.
+
 ## v2.1.0 -- Prompt-injection defences, rebuilt
 
 LaTA's code is public, so its injection defences now assume the student has read it. They

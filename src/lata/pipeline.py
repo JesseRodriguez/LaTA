@@ -29,12 +29,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from lata.ingest import GradescopeIngestor, StudentSubmission
+from lata.ingest import GradescopeIngestor, StudentSubmission, pdf_ids
+from lata.ledger import submission_key
 from lata.segmenter import LatexSegmenter
 from lata.grader import LatexGrader, GradeResult
 from lata.reporter import LatexReporter
 from lata.scheduler import ProblemJob, StudentPlan, ProgressMonitor, GradingCancelled, run_jobs
 from lata.serving import prepare_grader
+from lata.inbox import PDF_DIR
+from lata.rubric import (figure_rubric, figure_settings, graded_rubric, missing_references, reference_dirs,
+                         rubric_path, split_sections)
 
 
 def safe_name(student_name: str) -> str:
@@ -67,6 +71,7 @@ class StudentOutcome:
     security_flags: List[str] = field(default_factory=list)
     validation_fixes: int = 0
     placeholder: bool = False        # corrections mode, no original submission
+    figure_review: List[str] = field(default_factory=list)   # figures a person should look at
 
     def hold_reasons(self) -> List[str]:
         """Why this report should not be emailed without someone looking at it first."""
@@ -79,6 +84,8 @@ class StudentOutcome:
             reasons.append("problems could not be located in the submission (segmentation warning)")
         if self.security_flags:
             reasons.append(f"possible prompt injection in {', '.join(self.security_flags)}")
+        if self.figure_review:
+            reasons.append(f"figures to check: {'; '.join(self.figure_review)}")
         return reasons
 
 
@@ -91,8 +98,7 @@ class RunResult:
 
 
 def load_rubric(config: dict, is_corrections_mode: bool) -> dict:
-    rubric_path = Path(config['paths']['rubrics_dir']) / config['paths']['rubric_file']
-    with open(rubric_path, 'r') as f:
+    with open(rubric_path(config), 'r') as f:
         full_rubric = yaml.safe_load(f)
     if not is_corrections_mode:
         return full_rubric
@@ -125,6 +131,18 @@ def load_rubric(config: dict, is_corrections_mode: bool) -> dict:
     print(f"   ✓ Removed {total_ec_items_removed} extra credit items from grading rubric")
     print()
     return filtered_rubric
+
+
+def find_pdf(config: dict, student: StudentSubmission, base: Optional[str]) -> Optional[Path]:
+    """The student's PDF: where it is (or should have been put, if it is missing), or None
+    for a student with no PDF submission. Corrections graded from the inbox share the first
+    pass's PDF assignment, so its export directory is searched too."""
+    export = Path(config['paths']['export_dir'])
+    pdf_id = student.pdf_id
+    if not pdf_id and base:
+        export = export.parent / base
+        pdf_id = pdf_ids(export).get(submission_key(student.student_sid, student.student_email), "")
+    return export / PDF_DIR / f"{pdf_id}.pdf" if pdf_id else None
 
 
 def grade_assignment(config: dict, config_path: str, options: GradingOptions,
@@ -161,6 +179,20 @@ def grade_assignment(config: dict, config_path: str, options: GradingOptions,
             return result
 
     full_rubric = load_rubric(config, is_corrections_mode)
+    settings = figure_settings(config)
+    figure_mode = settings["mode"]
+    figure_sections = figure_rubric(full_rubric) if figure_mode != "off" else {}
+    if figure_sections:
+        lost = missing_references(config)
+        if lost:
+            result.error = (f"reference figure(s) not found: {', '.join(lost)} (looked in "
+                            f"{', '.join(str(d) for d in reference_dirs(config))})")
+            print(f"❌ {result.error}")
+            return result
+        n = sum(len(s) for s in figure_sections.values())
+        print(f"🖼️  {n} rubric section(s) graded from figures"
+              + (" -- shadow mode: for your review only, not in reports or grades" if figure_mode == "shadow" else ""))
+    counted = graded_rubric(full_rubric, config)
 
     # Initialize Workers
     # The grading model is resolved and served later, once we know there is work for it.
@@ -285,16 +317,27 @@ def grade_assignment(config: dict, config_path: str, options: GradingOptions,
         result.outcomes[student.student_name] = outcome
 
         # B. One job per rubric problem (Problem 1, Problem 2...)
-        for problem_index, (problem_label, sub_problems) in enumerate(full_rubric.items()):
-            # Default to empty string if missing (student left it blank)
-            plan.jobs.append(ProblemJob(
-                student_index=len(plans),
-                problem_index=problem_index,
-                problem_label=problem_label,
-                student_text=stu_chunks_map.get(problem_label, "(Student left this problem blank.)"),
-                solution_text=sol_chunks_map.get(problem_label, "(No reference solution found for this section.)"),
-                rubric_items=sub_problems,
-            ))
+        # (two when some of its sections are graded from figures)
+        tex_chunks = {int(k.split()[-1]): v for k, v in stu_chunks_map.items() if k.split()[-1].isdigit()}
+        for problem_label in full_rubric:
+            def add(label, sections, figures=None):
+                plan.jobs.append(ProblemJob(
+                    student_index=len(plans),
+                    problem_index=len(plan.jobs),
+                    problem_label=label,
+                    # Default to empty string if missing (student left it blank)
+                    student_text=stu_chunks_map.get(problem_label, "(Student left this problem blank.)"),
+                    solution_text=sol_chunks_map.get(problem_label, "(No reference solution found for this section.)"),
+                    rubric_items=sections,
+                    figures=figures,
+                ))
+            written = split_sections(counted.get(problem_label) or [])[0]
+            if written or (problem_label in counted and problem_label not in figure_sections):
+                add(problem_label, written)
+            if problem_label in figure_sections:
+                add(f"{problem_label} figures", figure_sections[problem_label],
+                    {"label": problem_label, "tex_chunks": tex_chunks, "counts": figure_mode == "grade",
+                     "pdf": find_pdf(config, student, base_assignment if is_corrections_mode else None)})
         plans.append(plan)
 
     if result.skipped:
@@ -314,18 +357,33 @@ def grade_assignment(config: dict, config_path: str, options: GradingOptions,
         result.error = str(e)
         return result
     try:
+        if figure_sections and config['system']['grader'].get('sees_images') is False:
+            result.error = ("the rubric has figure sections, but the grading model cannot see images (no mmproj "
+                            "file beside its GGUF). Add one, or set grading.figures.mode: off")
+            print(f"\n❌ {result.error}")
+            return result
         grader = LatexGrader(config_path=config_path, output_dir=output_dir,
                              concurrency=options.concurrency, config=config)
+        figure_grader = None
+        if figure_sections:
+            from lata.figure_grader import FigureGrader
+            figure_grader = FigureGrader(grader, reference_dirs(config))
         _grade_and_report(options, output_dir, plans, total_problems,
-                          assignment_name, grader, reporter, result)
+                          assignment_name, grader, reporter, result, figure_grader, settings)
     finally:
         if server is not None:
             server.stop()
+        if figure_sections:
+            from lata.figure_review import write_review
+            try:
+                print(f"🖼️  Figures to look over: {write_review(Path(output_dir), config)}")
+            except Exception as e:                      # the grading is done; only the overview is missing
+                print(f"   ⚠️  Could not write the page of figures: {e}")
     return result
 
 
 def _grade_and_report(options, output_dir, plans, total_problems,
-                      assignment_name, grader, reporter, result):
+                      assignment_name, grader, reporter, result, figure_grader=None, settings=None):
     concurrency = options.concurrency
     print(f"\n📋 {len(plans)} student(s), {total_problems} problem(s) to grade "
           f"with {concurrency} slot{'s' if concurrency != 1 else ''}")
@@ -356,6 +414,9 @@ def _grade_and_report(options, output_dir, plans, total_problems,
             monitor.begin(student.student_name, job.problem_label)
         items, ok, cancelled = [], False, False
         try:
+            if job.figures:
+                items, ok = grade_figures(plan, job)
+                return items if job.figures["counts"] else []
             items = grader.grade_chunk(
                 problem_label=job.problem_label,
                 student_text=job.student_text,
@@ -374,10 +435,23 @@ def _grade_and_report(options, output_dir, plans, total_problems,
             print(f"   ❌ [{student.student_name}] Unexpected error grading {job.problem_label}: {e}")
             return []
         finally:
-            if not ok and not cancelled:
+            if not ok and not cancelled and (job.figures is None or job.figures["counts"]):
                 result.outcomes[student.student_name].failed_problems.append(job.problem_label)
             if monitor:
                 monitor.end(ok, cached=getattr(grader._tls, "last_from_cache", False), cancelled=cancelled)
+
+    def grade_figures(plan, job):
+        """(items, whether they could be graded); a failure is reported like a failed problem."""
+        student, f = plan.student, job.figures
+        if f["pdf"] is not None and not f["pdf"].exists():
+            print(f"   ❌ [{student.student_name}] {job.problem_label}: the PDF is not at {f['pdf']}")
+            return [], False
+        items, verdict = figure_grader.grade_items(
+            f["label"], job.rubric_items, f["pdf"], student.anonymized_id, f["tex_chunks"],
+            use_cache=not plan.is_regrade or options.keep_finished, counts=f["counts"])
+        if f["counts"]:
+            result.outcomes[student.student_name].figure_review += holds(items, verdict, settings["hold"])
+        return items, True
 
     def finish_student(plan, all_grade_items):
         # C. Aggregate & Report (always on the main thread: reports, pdflatex and
@@ -451,9 +525,22 @@ def _grade_and_report(options, output_dir, plans, total_problems,
     grader.save_failed_submissions_to_file()
 
 
+def holds(items, verdict, policy: str) -> List[str]:
+    """Why a person should look at these figures before the report goes out, under
+    grading.figures.hold: `doubts` (the grader was unsure), `deductions` (also whenever
+    points come off for a figure) or `none`."""
+    out = [] if policy == "none" else list(verdict.review)
+    if policy == "deductions":
+        out += [f"{i.problem_group}: \"{i.criterion_name}\" not met" for i in items
+                if i.score < i.max_score and not i.is_extra_credit]
+    return out
+
+
 def _collect_debug_flags(grader, student, plan, outcome):
     """Security flags and score-validation fixes the grader left in this student's debug dirs."""
     for job in plan.jobs:
+        if job.figures and not job.figures["counts"]:
+            continue
         debug_dir = grader.debug_dir / student.anonymized_id / job.problem_label.replace(" ", "_")
         if (debug_dir / "SECURITY_FLAG.txt").exists():
             outcome.security_flags.append(job.problem_label)

@@ -37,6 +37,7 @@ from typing import List
 from src.lata.ingest import GradescopeIngestor
 from src.lata.emailer import FeedbackEmailer
 from src.lata.ledger import corrections_pdf_check
+from src.lata.rubric import graded_rubric
 from PyPDF2 import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
@@ -925,7 +926,7 @@ def audit_reports(config_path: str = "config.yaml"):
 
     # Load rubric
     with open(rubric_path, 'r') as f:
-        rubric = yaml.safe_load(f)
+        rubric = graded_rubric(yaml.safe_load(f), config)      # without figure sections in shadow mode
 
     # Build rubric reference: { "Problem X (y)": { "names": [list of criterion names], "points": {name: pts}, "max": total_pts } }
     rubric_ref = {}

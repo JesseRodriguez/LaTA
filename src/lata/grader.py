@@ -112,6 +112,9 @@ class LatexGrader:
             raise ValueError("system.grader.base_url is required when backend is 'openai' "
                              "(e.g. http://localhost:8080/v1 for llama-server)")
 
+        # Part of the resume key. A server LaTA starts gets a random port, so there it is the model file
+        self.served_from = grader_conf.get('served_from') or self.base_url
+
         self.raw_client = OpenAI(
             base_url=self.base_url,
             api_key=grader_conf.get('api_key', 'ollama')
@@ -187,7 +190,7 @@ class LatexGrader:
     def _cache_key(self, problem_label: str, student_text: str, solution_text: str,
                    rubric_str: str, subject: str) -> str:
         payload = json.dumps({
-            "backend": self.backend, "base_url": self.base_url if self.backend == 'openai' else None,
+            "backend": self.backend, "base_url": self.served_from if self.backend == 'openai' else None,
             "openai_options": self.openai_options if self.backend == 'openai' else None,
             "chat_template_kwargs": self.chat_template_kwargs if self.backend == 'openai' else None,
             "model": self.model, "options": self.options, "subject": subject,

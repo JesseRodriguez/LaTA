@@ -23,6 +23,7 @@ from pathlib import Path
 # twice -- harmless for duck-typed data, but it breaks exception matching.
 from lata.pipeline import GradingOptions, grade_assignment
 from lata.inbox import prepare_from_inbox
+from lata.rubric import uses_figures
 
 
 def main():
@@ -87,7 +88,7 @@ def main():
     # no unzipping or renaming by hand
     export_dir = Path(config['paths']['export_dir'])
     inbox_dir = args.inbox or config.get('paths', {}).get('inbox', 'data/input/inbox')
-    prepare_from_inbox(inbox_dir, export_dir)
+    prepare_from_inbox(inbox_dir, export_dir, want_pdfs=uses_figures(config))
 
     # Check for required PDF metadata file
     pdf_metadata_path = export_dir / 'pdf_submission_metadata.yml'

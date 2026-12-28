@@ -176,6 +176,10 @@ Key rubric fields:
 | `description` | Yes | What to check (sent to the LLM as grading instructions) |
 | `is_extra_credit` | No | Set to `true` for extra credit items (default: `false`) |
 
+A section can also have a `figure:` entry, which makes LaTA grade it from the plots or
+sketches in the student's PDF instead of from the LaTeX: see [Grading Plots and
+Sketches](FIGURES.md).
+
 ### Step 4: Configure LaTA
 
 ```bash
@@ -327,7 +331,9 @@ Penalty calculation:
 - 1 second late = 1 day penalty
 - Rounds up (25 hours late = 2 days)
 - Caps at 100% (score cannot go below 0)
-- Penalty applies to total points (rubric max + points_awarded_elsewhere)
+- Penalty applies to total points (rubric max + points_awarded_elsewhere). Figure sections
+  are part of the rubric max only with `grading.figures.mode: grade`; in shadow mode count
+  them in `points_awarded_elsewhere`
 
 ### Error Handling
 
@@ -646,6 +652,10 @@ releases the ones that come back clean.
 
 No defence of a language model is complete: spot-check some reports, especially perfect
 scores, and treat a flag as a reason to look rather than as proof.
+
+**Figures** ([Grading Plots and Sketches](FIGURES.md)) are checked too: text drawn in a
+plot goes through the same scan, and the model reports any text in an image that addresses
+the grader.
 
 ---
 

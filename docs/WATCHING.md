@@ -196,6 +196,8 @@ it needs a person:
 - a problem failed to grade (schema errors after retries)
 - the problems could not be located in the submission (segmentation warning)
 - possible prompt injection was detected
+- plots are graded by LaTA and it was not certain about one ([Grading Plots and
+  Sketches](FIGURES.md))
 - the report did not compile
 
 Held reports (in either mode) stay in the output folder, and their grades are not entered

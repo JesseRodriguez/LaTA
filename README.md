@@ -70,6 +70,7 @@ Around that pipeline, LaTA can run in two ways:
 - **Missing-file notices** -- Students who submit only the `.tex` or only the PDF are emailed (once) that their submission is incomplete and late penalties are accruing; corrections without a resubmitted PDF are told the corrections grade will not be applied.
 - **Parallel grading with a live dashboard** -- Several problems at once against a multi-slot model server, with per-slot progress, throughput, ETA and live reasoning. Stopped runs resume without regrading finished problems.
 - **Name a model, and it is served** -- `grader.model: "Qwen"` finds the GGUF file or Ollama model, starts `llama-server` with settings for that model's architecture, and stops it afterwards.
+- **Grades plots and sketches** -- Finds the figures in each student's PDF and grades them against reference figures with a vision model, in a shadow mode for comparison with your own grading or as part of the report ([details](docs/FIGURES.md)).
 - **Fully local inference** -- All LLM calls go to a model server on your machine. No student work leaves it.
 - **Any OpenAI-compatible server** -- llama.cpp, vLLM or LM Studio, as well as Ollama.
 - **Chunk-based grading with dual feedback** -- Each problem graded independently; internal audit notes for the instructor, Socratic hints for the student.
@@ -90,7 +91,7 @@ LaTA has been used in production at Oregon State University: for ME 373 (Numeric
 | `gpt-oss:120b` (Ollama) | 1 | about 1 problem/minute |
 | `gpt-oss:120b` (Ollama) | 4 | about 1.5x the single-slot rate |
 
-Other models (DeepSeek-R1:14b, QwQ:32b, Llama 3.1:8b) have been tested on smaller subsets. A test suite with made-up students covers the watcher's rules, the Gradescope workflow (against a fake Gradescope) and the grading pipeline: `uv run python tests/run_all.py`.
+Other models (DeepSeek-R1:14b, QwQ:32b, Llama 3.1:8b) have been tested on smaller subsets. Grading of plots was compared with TA grading separately ([results and limits](docs/FIGURES.md#how-well-it-works)). A test suite with made-up students covers the watcher's rules, the Gradescope workflow (against a fake Gradescope) and the grading pipeline: `uv run python tests/run_all.py`.
 
 ---
 
@@ -151,6 +152,7 @@ Output appears in `data/output/{assignment_name}_Feedback/` with individual PDFs
 | [Release Notes](RELEASE_NOTES.md) | What is new in each version, and how to upgrade |
 | [Getting Started](docs/GETTING_STARTED.md) | Detailed step-by-step setup, configuration reference, rubric writing guide, and troubleshooting |
 | [Watching Assignments](docs/WATCHING.md) | Leave LaTA running: it grades submissions as they arrive, sends notices and feedback, and handles corrections |
+| [Grading Plots and Sketches](docs/FIGURES.md) | Figure sections in a rubric, shadow and grade modes, looking over the results, how well it works |
 | [Corrections Workflow](docs/CORRECTIONS_WORKFLOW.md) | How to re-grade student corrections while preserving original extra credit |
 | [Post-Grading Tools](docs/POST_GRADING.md) | Audit, TA splits, email distribution, and late penalty adjustments |
 | [Email Quick Start](docs/email/EMAIL_QUICK_START.md) | Setting up email delivery of feedback PDFs |
@@ -181,6 +183,10 @@ LaTA/
 │   ├── serving.py              #   Finds a named model and serves it (llama-server)
 │   ├── segmenter.py            #   Problem extraction via LLM
 │   ├── grader.py               #   LLM-based rubric evaluation
+│   ├── rubric.py               #   What the rubric grades: LaTeX and figure sections
+│   ├── figures.py              #   Finds the figures in a student's PDF
+│   ├── figure_grader.py        #   Grades them from the images
+│   ├── figure_review.py        #   figures_review.html
 │   ├── reporter.py             #   PDF generation and error recovery
 │   ├── emailer.py              #   SMTP email backend
 │   ├── applescript_mailer.py   #   macOS Mail.app backend

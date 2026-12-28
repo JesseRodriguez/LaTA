@@ -75,6 +75,17 @@ class FakeGS:
         fx.tex_zip(dest, {asid: (NAMES[sid], sid, utc(t)) for sid, (asid, t) in self.tex.items()})
         return dest
 
+    pdf_bytes = {}                        # sid -> the PDF that student uploaded
+
+    def download_pdf(self, course, q, qsid, dest):
+        self.downloads = getattr(self, "downloads", []) + [qsid]
+        sid = next(s for s, (asid, _) in self.pdf.items() if asid * 10 == qsid)
+        if sid not in self.pdf_bytes:
+            raise OSError("connection reset")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(self.pdf_bytes[sid])
+        return dest
+
     def course_timezone(self, course):
         return "America/Los_Angeles"
 

@@ -1,6 +1,6 @@
 [project]
 name = "lata"
-version = "2.1.0"
+version = "2.2.0"
 description = "LaTA (Large Language Teaching Assistant) - Automated grading workflow for LaTeX-based STEM assignments using open-source LLMs"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -25,6 +25,7 @@ dependencies = [
     "pandas>=2.3.3",
     "pydantic>=2.0.0",
     "pylatexenc>=2.10",
+    "pymupdf>=1.24,<2",
     "pypdf2>=3.0.0",
     "pyyaml>=6.0",
     "reportlab>=4.0.0",

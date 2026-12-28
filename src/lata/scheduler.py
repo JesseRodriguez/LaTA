@@ -49,6 +49,8 @@ class ProblemJob:
     student_text: str
     solution_text: str
     rubric_items: list
+    # Set for sections graded from the figures in the student's PDF (figure_grader.py)
+    figures: Optional[dict] = None      # {'pdf': Path or None, 'tex_chunks': {n: tex}, 'counts': bool}
 
 
 @dataclass

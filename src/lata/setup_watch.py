@@ -44,6 +44,8 @@ from typing import Dict, List, Optional, Tuple
 
 import yaml
 
+from lata.rubric import graded_rubric, total_points
+
 TEX = re.compile(r"\.tex\b", re.I)
 CORR = re.compile(r"correction", re.I)
 
@@ -208,11 +210,9 @@ def entry_text(name: str, rubric: str, solution: str, due_utc: str, pair: Pair, 
     return text
 
 
-def rubric_points(path: Path) -> Optional[float]:
+def rubric_points(path: Path, config: Optional[dict] = None) -> Optional[float]:
     try:
-        rubric = yaml.safe_load(path.read_text()) or {}
-        return float(sum(i.get('points', 0) for secs in rubric.values() for sec in secs
-                         for i in sec.get('items', []) if not i.get('is_extra_credit', False)))
+        return total_points(graded_rubric(yaml.safe_load(path.read_text()) or {}, config))
     except (OSError, yaml.YAMLError, AttributeError, TypeError):
         return None
 
@@ -338,7 +338,7 @@ def main(argv=None):
         due = ask(f"    due date, GMT (Gradescope: {(p.tex.due_local or '?').replace('T', ' ')} {tz})", p.tex.due_utc)
         # Points graded by hand: the PDF assignment's total minus what LaTA's rubric covers.
         # Late penalties are charged on rubric + these, so it matters even with no late students yet.
-        lata_points = rubric_points(rubrics_dir / rubric)
+        lata_points = rubric_points(rubrics_dir / rubric, config)
         guess = (p.pdf.total_points - lata_points) if (p.pdf.total_points is not None and lata_points is not None) else None
         hint = (f"PDF assignment {p.pdf.total_points:g} pts - rubric {lata_points:g}" if guess is not None
                 else "the PDF assignment's points not covered by the rubric")

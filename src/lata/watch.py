@@ -65,6 +65,7 @@ from typing import Dict, List, Optional
 import yaml
 
 from lata.inbox import prepare_from_inbox
+from lata.rubric import missing_references, reference_dirs, uses_figures
 from lata import injection
 from lata.ingest import GradescopeIngestor, StudentSubmission
 from lata.ledger import (Ledger, Policy, corrections_pdf_check, decide, gradescope_ts, iso,
@@ -167,6 +168,11 @@ def build_assignments(config: dict) -> List[Assignment]:
             problems.append(f"{name}: rubric not found at {rubric}")
         if not paths.get('solution_file') or not Path(paths['solution_file']).exists():
             problems.append(f"{name}: solution not found at {paths.get('solution_file')}")
+        if rubric.exists():
+            lost = missing_references(cfg)
+            if lost:
+                problems.append(f"{name}: reference figure(s) {', '.join(lost)} not found in "
+                                + " or ".join(str(d) for d in reference_dirs(cfg)))
         if corrections and base not in names and not Path(f"data/output/{base}_Feedback").exists():
             problems.append(f"{name}: its first pass {base} is neither listed nor graded")
         result.append(Assignment(name=name, config=cfg, due=due, corrections=corrections,
@@ -191,7 +197,7 @@ class InboxSource:
     def refresh(self, a: Assignment, events: Events) -> None:
         folder = self.root / a.name
         folder.mkdir(parents=True, exist_ok=True)
-        result = prepare_from_inbox(folder, a.export_dir, quiet=True)
+        result = prepare_from_inbox(folder, a.export_dir, quiet=True, want_pdfs=uses_figures(a.config))
         if result:
             for action in result.actions:
                 events.info.append(f"{a.name}: {action}")
@@ -918,6 +924,8 @@ class Watcher:
         except RuntimeError as e:
             events.attention.append(f"{a.name}: could not start the grading model: {e}")
             return True
+        if uses_figures(a.config) and self.uses_gradescope:
+            self.source.fetch_pdfs(a, set(grade), self.grade_entry, events)
         cfg = copy.deepcopy(a.config)
         cfg['system']['grader'] = copy.deepcopy(self.config['system']['grader'])
 

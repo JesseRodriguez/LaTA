@@ -150,7 +150,8 @@ LaTA works with your Gradescope assignments as they are, given a few conventions
   (or name it in the config) -- with a single zero-point rubric item, "Correct".
   **Negative scoring is recommended**: LaTA then enters the points off, exactly as you
   would. Positive scoring works too (LaTA enters the score). Put anything graded by hand
-  (sketches, plots) in other questions.
+  in other questions. Plots and sketches can be graded by hand or by LaTA: see
+  [Grading Plots and Sketches](FIGURES.md).
 - **Optionally, a rubric item worth minus the full question** ("No .tex file") -- LaTA
   applies it to students who submitted a PDF but no `.tex`.
 - **Corrections** go in a separate `.tex` assignment; students resubmit their PDF to the
@@ -345,6 +346,8 @@ desktop notification) and written to `data/output/watch_log.txt`:
 | Message | What to do |
 |---|---|
 | *graded but held: grading failed for Problem 2* (or possible prompt injection, a segmentation warning, no report) | Type `held` to list held reports and read the report (and its `debug/` files). If it is fine as it is: `approve <name>`, or `approve all` for every held report (after a `yes`). For a run of false prompt-injection alarms, `recheck` checks those holds again with the current detector and releases the ones that come back clean. If grading failed or went wrong: `regrade <name>` -- it is graded again at once (only the problems that failed, unless you add `--fresh`), the new report replaces the old, and a clean result goes on Gradescope and through as usual. Either way, nothing to edit in the config. A segmentation warning will not go away by regrading: approve it, or fix the submission's problem markers first |
+| *graded but held: figures to check: ...* | Plots are graded by LaTA (`figures.mode: grade`) and it was not certain. Open `figures_review.html` in the assignment's output folder, then `approve <name>`, or `regrade <name>` |
+| *could not download the PDF of: ...* | The report is held as a failed problem; `regrade <name>` tries the download again |
 | *already graded on Gradescope as 48; LaTA has 52. Left alone.* | Someone entered a different grade by hand. Resolve it on Gradescope; that student's feedback waits |
 | *submitted a new .tex ... after being graded. Not regraded.* | If it should count, `regrade <name>`: the newest submission is graded (with its late penalty) and the new report replaces the old |
 | *resubmitted their PDF ... after corrections feedback* | Decide whether to apply the corrections grade |
@@ -434,6 +437,7 @@ override (e.g. `grading: {late_penalties: {points_awarded_elsewhere: 6}}`).
 | `data/output/<NAME>_Feedback/watch_state.json` | what LaTA knows about each student |
 | `data/output/<NAME>_Feedback/grading_metadata.yaml` | scores, late penalties, extra credit per report |
 | `data/output/<NAME>_Feedback/email_delivery.yaml` | who has been emailed what |
+| `data/output/<NAME>_Feedback/figures_review.html` | the plots LaTA graded, beside what it decided ([details](FIGURES.md)) |
 | `data/output/<NAME>_Feedback/debug/` | prompts, responses and reasoning per student and problem |
 | `data/input/<NAME>/extensions.gradescope.yaml` | extensions read from Gradescope (rewritten every check) |
 | `data/output/watch_log.txt` | everything the watcher did |

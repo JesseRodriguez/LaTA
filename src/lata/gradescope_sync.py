@@ -48,8 +48,9 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 from lata.gradescope import Gradescope, GradescopeError, NotLoggedIn
-from lata.inbox import prepare_from_inbox
+from lata.inbox import PDF_DIR, prepare_from_inbox
 from lata.ledger import gradescope_ts, iso, parse_ts, student_key
+from lata.rubric import graded_rubric, rubric_path, total_points
 
 STATE = ".gradescope.json"
 
@@ -144,6 +145,30 @@ class GradescopeSource:
             self.sync_extensions(a, pdf_rows, events)
         except GradescopeError as e:
             self._once(events, f"{a.name}: could not read extensions from Gradescope: {e}")
+
+    def fetch_pdfs(self, a, keys, grade_entry, events) -> None:
+        """Download the PDFs of the students about to be graded (for grading figures). A
+        submission never changes, so each is fetched once. One that cannot be fetched is
+        left missing: that student's figures then fail to grade and the report is held."""
+        failed = []
+        for r in self.pdf_rows.get(a.name, []):
+            if row_key(r) not in keys or not submitted(r):
+                continue
+            asid = r['Submission ID']
+            dest = a.export_dir / PDF_DIR / f"{asid}.pdf"
+            if dest.exists():
+                continue
+            try:
+                qsid = grade_entry.qsid_for(a, asid)
+                if qsid is None:
+                    raise GradescopeError(f"submission {asid} not found on the LaTA question")
+                self.gs.download_pdf(self.course, grade_entry.question_for(a).id, qsid, dest)
+            except NotLoggedIn:
+                raise
+            except Exception as e:                          # network trouble comes in many types
+                failed.append(f"{r.get('First Name', '')} {r.get('Last Name', '')}".strip() + f" ({str(e)[:120]})")
+        if failed:
+            events.attention.append(f"{a.name}: could not download the PDF of: {'; '.join(failed)}")
 
     def _once(self, events, message: str):
         if message not in self._reported:
@@ -341,10 +366,8 @@ class GradeEntry:
 
 def rubric_total(a) -> float:
     """Points LaTA's rubric is out of (extra credit excluded), as in the reports."""
-    path = Path(a.config['paths']['rubrics_dir']) / a.config['paths']['rubric_file']
-    rubric = yaml.safe_load(path.read_text()) or {}
-    return float(sum(item.get('points', 0) for sections in rubric.values() for section in sections
-                     for item in section.get('items', []) if not item.get('is_extra_credit', False)))
+    rubric = yaml.safe_load(rubric_path(a.config).read_text()) or {}
+    return total_points(graded_rubric(rubric, a.config))
 
 
 _FINAL = re.compile(r"\\textbf\{Final Score:\}\s*&\s*\\textbf\{(-?[\d.]+)\}")

@@ -44,6 +44,7 @@ class StudentSubmission(BaseModel):
 
     # The Content (What the LLM sees)
     raw_tex_path: str
+    pdf_id: str = ""          # the student's submission to the PDF assignment, if any
     cleaned_content: str      # The preamble-stripped LaTeX
 
 class IngestionResult(BaseModel):
@@ -67,7 +68,7 @@ class IngestionResult(BaseModel):
 # -----------------------------------------------------------------------------
 
 def process_latex_content(tex_content: str) -> str:
-    """
+    r"""
     Parses LaTeX to:
     1. Extract custom macro definitions from the preamble.
     2. Extract the main content inside \begin{document}...\end{document}.
@@ -158,6 +159,18 @@ def load_extensions(export_dir) -> dict:
     return out
 
 
+def pdf_ids(export_dir) -> Dict[str, str]:
+    """{student key: PDF submission id} from an export directory's PDF metadata."""
+    from lata.ledger import student_key
+    path = Path(export_dir) / "pdf_submission_metadata.yml"
+    meta = (yaml.safe_load(path.read_text()) or {}) if path.exists() else {}
+    out = {}
+    for key, sub in meta.items():
+        for p in (sub or {}).get(':submitters') or (sub or {}).get('submitters') or []:
+            out[student_key(p.get(':sid', p.get('sid')), p.get(':email', p.get('email')))] = str(key).split('_')[-1]
+    return out
+
+
 class GradescopeIngestor:
     def __init__(self, export_dir: str, anonymize: bool = False):
         self.export_dir = Path(export_dir)
@@ -216,7 +229,7 @@ class GradescopeIngestor:
 
             # Check if there's a PDF submission and use the later timestamp
             # PDF submissions have different IDs, so match by student name/SID
-            pdf_created_at = None
+            pdf_created_at, pdf_id = None, ""
             for pdf_key, pdf_sub_data in pdf_meta_dict.items():
                 if not pdf_sub_data.get('submitters'):
                     continue
@@ -228,6 +241,7 @@ class GradescopeIngestor:
                 # Match by SID (most reliable) or email
                 if pdf_sid == sid or (pdf_email == email and email != 'Unknown'):
                     pdf_created_at = pdf_sub_data.get('created_at')
+                    pdf_id = pdf_key.split('_')[-1]
                     break  # Found the matching PDF submission
 
             # Use the later of the two timestamps
@@ -283,6 +297,7 @@ class GradescopeIngestor:
                 created_at=str(created_at),
                 extension_hours=extension_hours,
                 raw_tex_path=str(target_file),
+                pdf_id=pdf_id,
                 cleaned_content=cleaned_body
             )
             

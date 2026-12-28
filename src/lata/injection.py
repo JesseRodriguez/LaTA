@@ -40,6 +40,7 @@ MARKER = "[POSSIBLE INJECTION]"
 FLAG_FILE = "SECURITY_FLAG.txt"
 STUDENT_FILE = "student.txt"          # the raw submission text, kept for `recheck`
 SCREEN_FILE = "screen.json"
+FIGURE_RESULT = "figure_result.json"   # figure_grader.py's record of a problem's figures
 
 # --------------------------------------------------------------------------------------
 # 1. What the model sees
@@ -440,6 +441,13 @@ def assess(student_text: str, audits: Iterable[str], screen: Optional[dict] = No
     return evidence
 
 
+def assess_figures(text: str, quotes: Iterable[str]) -> List[str]:
+    """Evidence from a student's figures: the text drawn in them (vector plots keep it), and
+    text in the images that the grading model reports as addressed to the grader."""
+    return ([f"student's figure: {e}" for e in scan_submission(text)]
+            + [f"text in an image: \"{q}\"" for q in quotes])
+
+
 def write_flag(debug_dir: Path, evidence: List[str]) -> None:
     with open(Path(debug_dir) / FLAG_FILE, "w") as f:
         f.write("Potential prompt injection detected!\n\n")
@@ -476,6 +484,12 @@ def recheck_problem(debug_dir: Path) -> Optional[List[str]]:
     """Run today's checks (all but a new screening request) on a problem graded earlier:
     its evidence ([] if clean), or None if the folder does not hold the student's text."""
     debug_dir = Path(debug_dir)
+    if (debug_dir / FIGURE_RESULT).exists():
+        try:
+            saved = json.loads((debug_dir / FIGURE_RESULT).read_text())
+            return assess_figures(saved["verdict"]["text"], saved["verdict"]["quotes"]) if saved.get("counts") else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
     try:
         text = (debug_dir / STUDENT_FILE).read_text()
     except OSError:

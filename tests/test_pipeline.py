@@ -27,4 +27,15 @@ for regrade in (False, True):
         meta = run("--regrade", "John Smith")
         check(meta["John_Smith"]["late_penalty"] == 0.4 and meta["John_Smith"]["final_score"] == 6.0,
               "--regrade with no earlier record still records the penalty and final score")
+
+# grader.model alone: the model has no name or address until LaTA has started its server
+from lata.reporter import LatexReporter
+cfg = yaml.safe_load(open("config.yaml")) if Path("config.yaml").exists() else yaml.safe_load(open("config.watch.yaml"))
+cfg["system"]["grader"] = {"model": "Qwen"}
+cfg["grading"].setdefault("error_handling", {})["fix_latex_errors"] = True
+try:
+    LatexReporter(output_dir="data/output/X", config_path="config.yaml", config=cfg); ok = True
+except KeyError as e:
+    ok = False
+check(ok, "a model named only with grader.model does not stop grade.py")
 fx.done()

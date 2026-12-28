@@ -25,6 +25,8 @@ import jinja2
 from openai import OpenAI
 
 # Import validation module
+from lata.rubric import figure_titles
+
 
 def format_number(value) -> str:
     """A score for the report: at most two decimals, no trailing zeros, no "-0".
@@ -92,6 +94,8 @@ class LatexReporter:
             with open(config_path, 'r') as f:
                 self.config = yaml.safe_load(f)
 
+        self.figure_titles = figure_titles(self.config)
+
         # Error handling configuration
         error_conf = self.config.get('grading', {}).get('error_handling', {})
         self.fix_latex_errors = error_conf.get('fix_latex_errors', True)
@@ -103,19 +107,6 @@ class LatexReporter:
         self.penalty_per_day = late_conf.get('penalty_per_day', 0.20)
         self.due_date_str = late_conf.get('due_date', None)
         self.points_awarded_elsewhere = late_conf.get('points_awarded_elsewhere', 0)
-
-        # Initialize OpenAI client for LaTeX error fixing
-        if self.fix_latex_errors:
-            # Use the grader model for fixing (it's smarter), on the grader's backend
-            grader_conf = self.config['system']['grader']
-            self.fixer_backend = str(grader_conf.get('backend', 'ollama')).lower()
-            self.raw_client = OpenAI(
-                base_url=(grader_conf.get('base_url') if self.fixer_backend == 'openai'
-                          else None) or self.config['system']['ollama_host'],
-                api_key=grader_conf.get('api_key', 'ollama')
-            )
-            self.fixer_model = grader_conf['model_name']
-            self.fixer_options = grader_conf.get('ollama_options', {})
 
         # Use raw strings to prevent SyntaxWarnings
         self.env = jinja2.Environment(
@@ -308,6 +299,16 @@ class LatexReporter:
             return None
         return match.group(1) + (match.group(2) or "")
 
+    def section_id(self, title: str) -> Optional[str]:
+        """grade_item_id(), except that a section graded from figures is kept apart from the
+        written part it belongs to: "Problem 1 (c) plot" -> "1c plot", so that a missing plot
+        does not bar the written part from recovering points in corrections."""
+        ident = self.grade_item_id(title)
+        if ident is None or title not in self.figure_titles:
+            return ident
+        rest = title.split(")", 1)[1] if ")" in title else title.split(None, 2)[2] if len(title.split(None, 2)) > 2 else ""
+        return f"{ident} {rest.strip() or 'figure'}"
+
     def _identify_zero_scored_items(self, grade_result) -> list:
         """
         Identify grade items/sections that scored 0 points in the grading summary table.
@@ -342,7 +343,7 @@ class LatexReporter:
         # ("Problem 1 (a)" -> "1a", "Problem 3" -> "3")
         for grade_item, data in grade_item_scores.items():
             if data['max'] > 0 and data['score'] == 0:
-                ident = self.grade_item_id(grade_item)
+                ident = self.section_id(grade_item)
                 if ident:
                     zero_items.append(ident)
 
@@ -554,8 +555,15 @@ class LatexReporter:
         )
 
         try:
-            response = self.raw_client.chat.completions.create(
-                model=self.fixer_model,
+            # The grading model, on its own backend. Looked up here, not when the reporter is
+            # made: a model LaTA serves itself (grader.model) has no address or name before then.
+            grader_conf = self.config['system']['grader']
+            backend = str(grader_conf.get('backend', 'ollama')).lower()
+            client = OpenAI(base_url=(grader_conf.get('base_url') if backend == 'openai' else None)
+                            or self.config['system']['ollama_host'],
+                            api_key=grader_conf.get('api_key', 'ollama'))
+            response = client.chat.completions.create(
+                model=grader_conf['model_name'],
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -567,7 +575,7 @@ class LatexReporter:
                     "num_ctx": 65536,  # Large context for full .tex file
                     "num_predict": 16384,
                     "temperature": 0.1
-                }} if self.fixer_backend == 'ollama' else {"max_tokens": 16384})
+                }} if backend == 'ollama' else {"max_tokens": 16384})
             )
 
             fixed_content = response.choices[0].message.content.strip()
@@ -835,7 +843,7 @@ class LatexReporter:
                 if zero_ids:
                     removed = 0.0
                     for item in grade_result.items:
-                        if getattr(item, 'is_extra_credit', False) or self.grade_item_id(item.problem_group) not in zero_ids:
+                        if getattr(item, 'is_extra_credit', False) or self.section_id(item.problem_group) not in zero_ids:
                             continue
                         if item.score:
                             removed += item.score

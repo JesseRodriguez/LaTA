@@ -140,6 +140,14 @@ grading:
   # Security). Roughly doubles the requests; the other defences stay on without it.
   injection_screen: true
 
+  # Plots and sketches (rubric sections with a `figure:` entry), graded from the student's PDF.
+  # Needs a grading model that accepts images. See docs/FIGURES.md.
+  figures:
+    mode: shadow        # off | shadow: graded for your review only (figures_review.html), not in
+                        # reports or grades | grade: count like any other section
+    hold: doubts        # in grade mode, hold reports for: doubts | deductions (any points off a
+                        # figure, too) | none
+
   # Late penalty configuration
   late_penalties:
     enabled: true                          # Set to false to disable late penalty calculation

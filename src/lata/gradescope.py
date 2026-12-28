@@ -245,6 +245,23 @@ class Gradescope:
         return self._react_props(self.text(f"/courses/{course}/questions/{question}/submissions/{qsid}/grade"),
                                  "SubmissionGrader")
 
+    def download_pdf(self, course: int, question: int, qsid: int, dest: Path) -> Path:
+        """The PDF the student uploaded (not Gradescope's graded copy, which prints scores
+        and comments on it), for the submission a question submission belongs to."""
+        url = self.grading_page(course, question, qsid).get("pdf_url")
+        if not url:
+            raise GradescopeError(f"no PDF on question submission {qsid}")
+        r = self.context.request.get(url, timeout=180_000)
+        body = r.body() if r.ok else b""
+        if body[:5] != b"%PDF-":
+            raise GradescopeError(f"question submission {qsid}: what Gradescope returned is not a PDF")
+        dest = Path(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".part")
+        tmp.write_bytes(body)
+        tmp.replace(dest)
+        return dest
+
     def course_timezone(self, course: int) -> str:
         """The course's time zone (Gradescope shows and stores due dates in it)."""
         cache = self.__dict__.setdefault("_tz", {})

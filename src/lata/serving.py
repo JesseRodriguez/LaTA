@@ -417,6 +417,8 @@ def prepare_grader(config: dict, concurrency: int, log_dir: Optional[Path] = Non
 
     grader['backend'] = 'openai'
     grader['base_url'] = server.base_url
+    grader['sees_images'] = bool(found.mmproj)
+    grader['served_from'] = str(found.path)      # identifies the model across restarts (the port changes)
     grader['model_name'] = server.alias
     grader.setdefault('is_reasoning_model', True)
     merged = dict(profile.get('openai_options', {}))
