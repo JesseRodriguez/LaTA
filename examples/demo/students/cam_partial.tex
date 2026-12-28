@@ -1,0 +1,20 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,graphicx,float}
+\newcommand{\Prob}[1]{\par\medskip{\large\textbf{Problem #1}}\par\smallskip}
+\begin{document}
+\Prob{1}
+(a) Water balance: the volume $Ah$ drops at the rate $a\sqrt{2gh}$ where $a=\pi d^2/4$, so
+\[ A\frac{dh}{dt} = -a\sqrt{2gh}, \quad \frac{dh}{\sqrt h} = -\frac{a\sqrt{2g}}{A}dt, \quad
+h(t) = \left(\sqrt{h_0}-\frac{a\sqrt{2g}}{2A}t\right)^2. \]
+
+(b)
+
+(c)
+
+\Prob{2}
+(a) From KVL, $RC\frac{dv}{dt}+v=V_s$. The time constant is $\tau=RC=0.47$ s and
+$v(t)=5\left(1-e^{-t/0.47}\right)$ volts.
+
+(b) $1-e^{-t/\tau}=0.8 \Rightarrow t=\tau\ln 5 = 0.7564$ s.
+\end{document}

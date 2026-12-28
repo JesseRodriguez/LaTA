@@ -25,7 +25,7 @@ import jinja2
 from openai import OpenAI
 
 # Import validation module
-from lata.rubric import figure_titles
+from lata.rubric import figure_titles, part_id, related_parts
 
 
 def format_number(value) -> str:
@@ -293,21 +293,16 @@ class LatexReporter:
     def grade_item_id(grade_item: str) -> Optional[str]:
         """The identifier a summary-table row is recorded under: "Problem 1 (a)" -> "1a",
         "Problem 3" -> "3"; None for anything else."""
-        import re
-        match = re.match(r'Problem\s+(\d+)\s*(?:\(([a-z])\))?', grade_item or "", re.IGNORECASE)
-        if not match:
-            return None
-        return match.group(1) + (match.group(2) or "")
+        return part_id(grade_item)[0]
 
     def section_id(self, title: str) -> Optional[str]:
         """grade_item_id(), except that a section graded from figures is kept apart from the
-        written part it belongs to: "Problem 1 (c) plot" -> "1c plot", so that a missing plot
-        does not bar the written part from recovering points in corrections."""
-        ident = self.grade_item_id(title)
+        written part it belongs to: "Problem 1 (c) plot" -> "1c plot". A missing plot then does
+        not bar the written part from recovering points in corrections."""
+        ident, rest = part_id(title)
         if ident is None or title not in self.figure_titles:
             return ident
-        rest = title.split(")", 1)[1] if ")" in title else title.split(None, 2)[2] if len(title.split(None, 2)) > 2 else ""
-        return f"{ident} {rest.strip() or 'figure'}"
+        return f"{ident} {rest or 'figure'}"
 
     def _identify_zero_scored_items(self, grade_result) -> list:
         """
@@ -317,6 +312,10 @@ class LatexReporter:
         summary table (e.g., "Problem 1 (a)", "Problem 3"). Each grade item consists
         of multiple rubric criteria. If the sum of all criteria scores is 0, that
         grade item is marked as zero-scored and cannot recover points in corrections.
+
+        A section graded from figures is part of the written part it belongs to: a missing
+        plot ("Problem 2 (b) plot") can be made up in corrections if the student attempted
+        "Problem 2 (b)", that is, scored anything there (its good-faith item, say).
 
         Args:
             grade_result: The GradeResult object containing grading items
@@ -344,10 +343,18 @@ class LatexReporter:
         for grade_item, data in grade_item_scores.items():
             if data['max'] > 0 and data['score'] == 0:
                 ident = self.section_id(grade_item)
-                if ident:
+                if ident and not (grade_item in self.figure_titles and self._attempted(grade_item, grade_item_scores)):
                     zero_items.append(ident)
 
         return zero_items
+
+    def _attempted(self, figure_title: str, scores: dict) -> bool:
+        """Whether the written work a figure section belongs to scored anything: the same part
+        ("Problem 2 (b)"), else the undivided problem ("Problem 2"). A figure for a whole
+        problem ("Problem 2 plot") belongs to all of its parts."""
+        written = {t: self.grade_item_id(t) for t in scores if t not in self.figure_titles}
+        related = related_parts(self.grade_item_id(figure_title), [i for i in written.values() if i])
+        return any(scores[t]['score'] > 0 for t, i in written.items() if i in related)
 
     def _extract_extra_credit_metadata(self, grade_result) -> dict:
         """

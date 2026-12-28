@@ -1,0 +1,18 @@
+# What a careful grader takes off. Every other item is met. (lata.demo compares with this.)
+Ada Right: []
+Ben Slip:
+  - ["Problem 1 (b)", "Correct emptying time."]            # used the diameter as the radius
+  - ["Problem 1 (c)", "Correct effect of the height."]
+  - ["Problem 1 (c)", "Correct explanation."]
+  - ["Problem 2 (b)", "Correct time to reach 4 V."]
+  - ["Problem 2 (b) plot", "Correct curve."]               # plots the discharge
+Cam Partial:
+  - ["Problem 1 (b)", "Correct condition for an empty tank."]
+  - ["Problem 1 (b)", "Correct emptying time."]
+  - ["Problem 1 (b)", "Good faith attempt on problem 1(b)"]
+  - ["Problem 1 (c)", "Correct effect of the height."]
+  - ["Problem 1 (c)", "Correct explanation."]
+  - ["Problem 1 (c)", "Good faith attempt on problem 1(c)"]
+  - ["Problem 2 (b) plot", "Plot attached."]
+  - ["Problem 2 (b) plot", "Correct curve."]
+  - ["Problem 2 (b) plot", "Axes labeled."]

@@ -8,7 +8,7 @@ LaTA now supports sending feedback emails through Mac Mail.app using AppleScript
 
 1. **macOS** - AppleScript email only works on macOS
 2. **Mail.app configured** - You must have at least one email account set up in Mail.app
-3. **Institutional email** - Your Oregon State (or other institutional) email should be configured in Mail.app
+3. **Institutional email** - Your university email should be configured in Mail.app
 
 ## Quick Start
 
@@ -27,28 +27,16 @@ This will check if Mail.app is running and list configured accounts.
 Send a test email to yourself to verify everything works:
 
 ```bash
-python test_applescript_mail.py --to your_email@oregonstate.edu --dry-run
-```
-
-If the dry-run succeeds, send a real test email:
-
-```bash
-python test_applescript_mail.py --to your_email@oregonstate.edu
-```
-
-Optionally attach a PDF:
-
-```bash
-python test_applescript_mail.py --to your_email@oregonstate.edu --pdf "data/output/Feedback_Test.pdf"
+uv run python -m lata.email_check --to your_email@university.edu
 ```
 
 ### 3. Configure LaTA to Use AppleScript
 
-The configuration is already set in `config.yaml`:
+In `config.yaml`:
 
 ```yaml
 email:
-  backend: "applescript"  # ← Already configured!
+  backend: "applescript"
 
   applescript:
     from_account: null  # Will prompt you to select account
@@ -61,7 +49,7 @@ email:
   backend: "applescript"
 
   applescript:
-    from_account: "your_email@oregonstate.edu"
+    from_account: "your_email@university.edu"
 ```
 
 ### 4. Send Feedback Emails
@@ -73,7 +61,7 @@ Use the normal post-grading workflow:
 python post_grading.py send-feedback --dry-run
 
 # Send to a test recipient first
-python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu
+python post_grading.py send-feedback --test-recipients your_email@university.edu
 
 # Send to all students
 python post_grading.py send-feedback
@@ -153,7 +141,7 @@ All other settings (templates, retry logic, delivery tracking) work identically.
 
 ### Account Not Found
 
-**Error**: "Account 'your_email@oregonstate.edu' not found in Mail.app"
+**Error**: "Account 'your_email@university.edu' not found in Mail.app"
 
 **Solution**:
 - Verify the account is configured in Mail.app (check Accounts preferences)
@@ -199,10 +187,10 @@ tell application "Mail"
 
     tell newMessage
         make new to recipient at end of to recipients with properties {
-            address: "student@oregonstate.edu"
+            address: "student@university.edu"
         }
 
-        set sender to "your_email@oregonstate.edu"
+        set sender to "your_email@university.edu"
 
         make new attachment with properties {
             file name: POSIX file "/path/to/Feedback.pdf"
@@ -216,7 +204,7 @@ end tell
 ### File Locations
 
 - **AppleScript Module**: `src/lata/applescript_mailer.py`
-- **Test Script**: `test_applescript_mail.py`
+- **Test Script**: `src/lata/email_check.py`
 - **Updated Emailer**: `src/lata/emailer.py`
 - **Post-Grading Script**: `post_grading.py`
 - **Configuration**: `config.yaml`
@@ -238,7 +226,7 @@ metadata:
 
 delivered:
   John_Smith:
-    email: "jsmith@oregonstate.edu"
+    email: "jsmith@university.edu"
     sent_at: "2026-01-18 15:15:03"
     pdf_file: "Feedback_John_Smith.pdf"
 
@@ -275,14 +263,14 @@ If you encounter issues:
 # 1. Grade assignments (generates PDFs)
 python grade.py
 
-# 2. Test AppleScript email (dry-run)
-python test_applescript_mail.py --to your_email@oregonstate.edu --dry-run
+# 2. See what would be sent
+python post_grading.py send-feedback --dry-run
 
-# 3. Send real test email to yourself
-python test_applescript_mail.py --to your_email@oregonstate.edu
+# 3. Send a test email to yourself
+uv run python -m lata.email_check --to your_email@university.edu
 
 # 4. Verify test email arrived, then send to students
-python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu another_test@oregonstate.edu
+python post_grading.py send-feedback --test-recipients your_email@university.edu another_test@university.edu
 
 # 5. If tests pass, send to all students
 python post_grading.py send-feedback
@@ -297,7 +285,7 @@ If you were previously using SMTP:
 
 1. Update `config.yaml`: `backend: "applescript"`
 2. Configure your email in Mail.app (if not already)
-3. Run test script to verify: `python test_applescript_mail.py --to your_email@oregonstate.edu`
+3. Run test script to verify: `uv run python -m lata.email_check --to your_email@university.edu`
 4. All existing delivery tracking, retry logic, and features continue to work
 
 No other changes needed!

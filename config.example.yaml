@@ -7,18 +7,17 @@ system:
   # Ollama API endpoint (default for local installation)
   ollama_host: "http://localhost:11434/v1"
 
-  # --- WORKER 1: THE SEGMENTER ---
-  # Role: Extract problem sections from LaTeX submissions
-  # Needs: Fast inference, high precision
+  # --- WORKER 1: THE SEGMENTER (optional) ---
+  # Splits a submission into problems when they cannot be found by \Prob{1} or
+  # \section{Problem 1}. With a consistent template it is never needed. It runs in Ollama;
+  # without Ollama, such a submission is graded as one piece and held for you to look at.
   segmenter:
-    model_name: "llama3.1:8b"    # Recommended: llama3.1:8b, qwen2.5:7b, or gpt-oss:20b
-
-    # Ollama model options (passed directly to API)
+    model_name: "gpt-oss:20b"
     ollama_options:
-      temperature: 0.0            # Robotic precision for structure extraction
-      num_ctx: 32768              # 32k context is sufficient for most LaTeX files
-      top_p: 0.1                  # Force high-confidence token selection
-      num_predict: 16384          # Max output length
+      temperature: 0.0
+      num_ctx: 32768
+      top_p: 0.1
+      num_predict: 16384
       stop: ["```json", "```"]    # Stop tokens (prevents chatting after JSON)
 
   # Where to look for GGUF models (only needed if you keep them somewhere unusual).
@@ -32,33 +31,17 @@ system:
   # Role: Compare student work against reference solution and rubric
   # Needs: Strong reasoning, large context window
   #
-  # SIMPLEST FORM -- name the model and let LaTA sort out the rest:
-  #
-  #   grader:
-  #     model: "qwen3.8-next"
+  # Name the model and LaTA sorts out the rest. `uv run python -m lata.doctor` lists models
+  # that fit this computer, with the command to download each.
   #
   # The name is matched (loosely, ignoring case, punctuation and version numbers) against
   # the models Ollama has pulled and the GGUF files in model_dirs. If several match, LaTA
   # lists them and stops. An Ollama model is used through Ollama; a GGUF gets its own
   # llama-server, started with one slot per grading worker and stopped when the run ends,
-  # with settings chosen from the architecture recorded in the GGUF itself.
-  #
-  # The explicit form below still works, and wins if both are present.
+  # with settings chosen from the architecture recorded in the GGUF itself. Settings given
+  # here (openai_options, or ollama_options such as num_ctx) win over those.
   grader:
-    model_name: "deepseek-r1:14b"  # Recommended: deepseek-r1:14b, qwen-qwq:32b, or gpt-oss:120b
-    is_reasoning_model: true        # Set to TRUE for models with <think> tags (DeepSeek-R1, QwQ, etc.)
-                                   # Set to FALSE for standard models (Llama, Qwen, Mistral)
-
-    ollama_options:
-      temperature: 0.1            # Low creativity (want consistent grading)
-      num_ctx: 65536              # 65k context (critical for long derivations)
-      top_p: 0.90                 # Standard sampling
-      num_predict: 8192           # Max output length (grading shouldn't be verbose)
-
-      # Anti-loop parameters (helps prevent repetitive reasoning)
-      repeat_penalty: 1.4         # Penalize repeated tokens (default 1.1, range 1.0-1.5)
-      repeat_last_n: 256          # Look back N tokens for repeats (default 64)
-      presence_penalty: 0.2       # Slight penalty for any repeated token
+    model: "Qwen3.8-Flash-Next"     # needs about 120 GB of GPU memory; smaller: "Qwen3.8-27B"
 
   # --- ALTERNATIVE GRADER: any OpenAI-compatible server ---
   # (llama.cpp's llama-server, vLLM, LM Studio, ...). Replace the grader block above with:
@@ -122,11 +105,10 @@ grading:
   # without redoing work. If a student resubmits, a versioned report (e.g., _v2.pdf) is created.
   skip_previously_graded: true
 
-  # Parallel grading: how many problems are graded at the same time.
-  # The LLM server must allow at least this many requests at once, or the extra ones just
-  # wait in line. For Ollama, set OLLAMA_NUM_PARALLEL >= concurrency and restart Ollama
-  # (macOS: `launchctl setenv OLLAMA_NUM_PARALLEL 4`). Measured with gpt-oss:120b on an
-  # M3 Ultra: 1 -> 49.6 tok/s, 2 -> 63.0, 4 -> 76.6, 8 -> 73.2 (gains stop near 4).
+  # Parallel grading: how many problems are graded at the same time. A GGUF model is served
+  # with this many slots, each of which needs memory; gains usually stop near 4. For an Ollama
+  # model, also set OLLAMA_NUM_PARALLEL to at least this and restart Ollama (macOS:
+  # `launchctl setenv OLLAMA_NUM_PARALLEL 4`), or the extra requests just wait in line.
   # With concurrency > 1 the terminal shows a live progress dashboard; see docs/GETTING_STARTED.md.
   concurrency: 1
 
@@ -183,16 +165,22 @@ grading:
 # Email notification configuration
 # Send feedback PDFs to students automatically after grading
 email:
-  # SMTP Server Configuration
-  # For Oregon State University:
-  smtp_server: "mail.engr.oregonstate.edu"
-  smtp_port: 25                   # Primary port (fallback: 465 for direct SSL)
-  use_ssl: false                   # Set to true if using port 465
-  use_tls: true                    # Set to true for STARTTLS on port 25
+  # How email is sent: applescript (a Mac's Mail app, no password needed) or smtp
+  backend: smtp
+
+  # For smtp: your university's outgoing mail server (its IT help pages say which).
+  # Test with: uv run python -m lata.email_check --to you@university.edu
+  smtp_server: null                # e.g. "smtp.university.edu"
+  smtp_port: 587                   # 587 with use_tls, or 465 with use_ssl
+  use_ssl: false
+  use_tls: true
+
+  # Warn about student addresses outside this domain, e.g. "university.edu"
+  student_domain: null
 
   # IMPORTANT: Credentials are NEVER stored in config files!
   # You will be prompted for your institutional email and password when sending emails.
-  # For OSU with SSO/Duo 2FA, you may need an app-specific password.
+  # With single sign-on or two-factor login you may need an app-specific password.
 
   # Email Content Templates
   # Variables available: {assignment_name}, {student_name}
@@ -237,7 +225,7 @@ email:
   #   python post_grading.py send-feedback --dry-run
   #
   # Send only to test recipients:
-  #   python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu
+  #   python post_grading.py send-feedback --test-recipients you@university.edu
   #
   # Re-send to all students (even if already sent):
   #   python post_grading.py send-feedback --force-resend
@@ -314,58 +302,18 @@ email:
 #      * Returns None if compilation completely failed
 #
 # ------------------------------------------------------------------------------------
-
-# ------------------------------------------------------------------------------------
-# MODEL SELECTION GUIDE:
-# ------------------------------------------------------------------------------------
-#
-# Segmenter (Structure Extraction):
-#   - Priority: Speed and precision
-#   - Recommended: 7-20B parameter models
-#   - Good choices:
-#     * llama3.1:8b (fast, reliable)
-#     * qwen2.5:7b (very fast)
-#     * gpt-oss:20b (most accurate)
-#
-# Grader (Reasoning and Evaluation):
-#   - Priority: Reasoning ability, large context
-#   - Recommended: 14B+ parameter models with reasoning capabilities
-#   - Good choices:
-#     * deepseek-r1:14b (excellent reasoning, free)
-#     * deepseek-r1:32b (stronger reasoning, needs more VRAM)
-#     * qwen-qwq:32b (strong alternative to DeepSeek)
-#     * gpt-oss:120b (most powerful, very slow)
-#
-# Reasoning Models vs Standard Models:
-#   - Reasoning models (DeepSeek-R1, QwQ) use <think> tags for chain-of-thought
-#   - Set is_reasoning_model: true for these models
-#   - LaTA will automatically:
-#     * Display thinking process in real-time during grading
-#     * Strip <think> tags from final output
-#     * Use extended timeouts for complex reasoning
-#
-# ------------------------------------------------------------------------------------
-
-# ------------------------------------------------------------------------------------
 # TROUBLESHOOTING TIPS:
 # ------------------------------------------------------------------------------------
 #
 # Problem: Grading is too slow
 #   - Grade several problems at once: raise grading.concurrency (and OLLAMA_NUM_PARALLEL)
-#   - Use a smaller/faster model for grader (e.g., deepseek-r1:14b instead of :32b)
-#   - Reduce num_ctx if your problems are short
-#   - Check Ollama GPU utilization
+#   - Check that the model server uses the GPU (llama_server.log in the output folder)
 #
 # Problem: LLM gives inconsistent grades
 #   - Decrease temperature (try 0.05 or 0.0)
 #   - Increase num_ctx for longer problems
 #   - Add more specific REJECT conditions in rubric
 #   - Use a stronger reasoning model
-#
-# Problem: Model gets stuck in reasoning loops
-#   - Increase repeat_penalty to 1.5 or 1.6
-#   - Decrease num_predict to force earlier termination
-#   - The retry system will automatically add anti-loop prompts
 #
 # Problem: JSON parsing errors
 #   - Enable retry_on_schema_error: true

@@ -57,6 +57,11 @@ Every few minutes the watcher:
 
 ## 2. One-time setup
 
+**The easy way is to let an agent do this with you**: open Claude Code (or another coding
+agent) in the LaTA folder and say "help me set up LaTA"
+([more](../README.md#getting-started)). To do it by hand, read on;
+`uv run python -m lata.doctor` tells you at any point what is still missing.
+
 ### Software
 
 ```bash
@@ -77,12 +82,13 @@ You also need a model server:
 ### The grading model
 
 The reference setup grades with Qwen3.8-Flash-Next (Unsloth's UD-Q4_K_XL GGUF, about
-104 GB) on a 256 GB Mac Studio:
+112 GB to download) on a 256 GB Mac Studio (for other computers, see what
+`uv run python -m lata.doctor` suggests):
 
 ```bash
 uvx --from huggingface_hub hf download unsloth/Qwen3.8-Flash-Next-GGUF \
     --include "UD-Q4_K_XL/*" "mmproj-F16.gguf" --local-dir ~/models/Qwen3.8-Flash-Next-GGUF
-ollama pull gpt-oss:20b               # segmentation fallback (see below)
+ollama pull gpt-oss:20b               # optional: segmentation fallback (see below)
 ```
 
 Then, in `config.yaml`, name it:
@@ -106,7 +112,7 @@ an hour.
 
 The segmentation model splits a submission into problems only when its problems cannot
 be found by pattern (`\Prob{1}`, `\section{Problem 1}`); with a consistent template it is
-rarely used. Ollama serves one request at a time unless told otherwise; for
+rarely used, and LaTA works without it. Ollama serves one request at a time unless told otherwise; for
 `concurrency > 1` with an Ollama grader, run `launchctl setenv OLLAMA_NUM_PARALLEL 4` and
 restart Ollama.
 
@@ -165,7 +171,9 @@ LaTA works with your Gradescope assignments as they are, given a few conventions
 
 For each homework, write the rubric (`data/rubrics/<NAME>_rubric.yaml`, see
 `data/rubrics/example_rubric.yaml`) and the reference solution
-(`data/solutions/<...>.tex`). The rubric should cover only what LaTA grades: its total is
+(`data/solutions/<...>.tex`). An agent can draft the rubric from the assignment and the
+solution ("make a rubric for HW3", [guide](agents/RUBRICS.md)); check it with
+`uv run python -m lata.check_rubric`. The rubric should cover only what LaTA grades: its total is
 LaTA's part of the assignment.
 
 Then add the assignment to the watch config without looking anything up:
@@ -399,6 +407,10 @@ through the submissions after feedback goes out.
 | `... --once` | One check, then exit |
 | `... --send` / `--no-send` | Release automatically / wait for `send` (default) |
 | `... --concurrency N`, `--watch-slot N`, `--no-dashboard` | Slots, which slot's reasoning to show, plain log lines |
+| `uv run python -m lata.doctor` | What this computer can run, and what is missing |
+| `uv run python -m lata.demo` | Grade a made-up homework with your model and check the result |
+| `uv run python -m lata.check_rubric RUBRIC --solution TEX` | Check a rubric before using it |
+| `uv run python -m lata.email_check --to YOU` | Send yourself a test email |
 | `uv run python tests/run_all.py` | Run the test suite (made-up students) |
 
 Typed into the running watcher: `send [ASSIGNMENT] [--force]`, `held` (list held reports),

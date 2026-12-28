@@ -30,6 +30,7 @@ Usage:
 import argparse
 import csv
 import yaml
+from collections import Counter
 from pathlib import Path
 from src.lata.ingest import GradescopeIngestor
 from src.lata.emailer import FeedbackEmailer
@@ -129,20 +130,20 @@ def verify_mappings(config_path: str = "config.yaml", output_csv: str = None):
 
     # Check 1: Email domain validation
     print("   🔍 Checking email domains...")
-    non_osu_emails = []
-    for student, _ in pdf_matches:
-        if not student.student_email.endswith('@oregonstate.edu'):
-            non_osu_emails.append((student.student_name, student.student_email))
+    domains = Counter(student.student_email.rpartition('@')[2].lower() for student, _ in pdf_matches)
+    usual = domains.most_common(1)[0][0] if domains else ''
+    other_emails = [(student.student_name, student.student_email) for student, _ in pdf_matches
+                    if student.student_email.rpartition('@')[2].lower() != usual]
 
-    if non_osu_emails:
-        print(f"   ⚠️  Found {len(non_osu_emails)} non-OSU email(s):")
-        for name, email in non_osu_emails[:5]:
+    if other_emails:
+        print(f"   ⚠️  Most addresses are @{usual}, but {len(other_emails)} are not:")
+        for name, email in other_emails[:5]:
             print(f"      - {name}: {email}")
-        if len(non_osu_emails) > 5:
-            print(f"      ... and {len(non_osu_emails) - 5} more")
-        issues_found.append("Non-OSU emails detected")
+        if len(other_emails) > 5:
+            print(f"      ... and {len(other_emails) - 5} more")
+        issues_found.append("Addresses at another domain")
     else:
-        print("   ✅ All emails are @oregonstate.edu")
+        print(f"   ✅ All emails are @{usual}")
 
     # Check 2: Duplicate emails
     print("   🔍 Checking for duplicate emails...")

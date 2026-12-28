@@ -7,10 +7,10 @@
 python verify_email_mappings.py
 
 # 2. Test email system
-python test_email_safety.py --to your_email@oregonstate.edu
+uv run python -m lata.email_check --to your_email@university.edu
 
 # 3. Test with yourself using real PDFs
-python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu
+python post_grading.py send-feedback --test-recipients your_email@university.edu
 
 # 4. Send to everyone (you'll get a confirmation prompt)
 python post_grading.py send-feedback
@@ -31,10 +31,10 @@ When you run `send-feedback`, you'll see:
 ```
 📋 EMAIL PREVIEW - PLEASE VERIFY BEFORE SENDING
 
-  1. John Smith → jsmith@oregonstate.edu
+  1. John Smith → jsmith@university.edu
      PDF: Feedback_John_Smith.pdf (245.3 KB)
 
-  2. Jane Doe → jdoe@oregonstate.edu
+  2. Jane Doe → jdoe@university.edu
      PDF: Feedback_Jane_Doe.pdf (198.7 KB)
 
 ... and 48 more students
@@ -58,7 +58,7 @@ python verify_email_mappings.py
 python verify_email_mappings.py --output-csv report.csv
 
 # Test AppleScript email works
-python test_email_safety.py --to your_email@oregonstate.edu
+uv run python -m lata.email_check --to your_email@university.edu
 
 # Test with specific students
 python post_grading.py send-feedback --test-recipients email1 email2 email3
@@ -76,7 +76,7 @@ python post_grading.py send-feedback --force-resend
 ## Safety Workflow (30 seconds)
 
 1. `python verify_email_mappings.py` ← Check this passes ✅
-2. `python post_grading.py send-feedback --test-recipients you@oregonstate.edu` ← Test with yourself
+2. `python post_grading.py send-feedback --test-recipients you@university.edu` ← Test with yourself
 3. Check your email - PDF correct? ✅
 4. `python post_grading.py send-feedback` ← Send to everyone
 5. Review the preview, type `YES` if correct

@@ -267,6 +267,40 @@ rep = LatexReporter(config=yaml.safe_load(open("config.yaml")), output_dir="data
 check((rep.section_id("Problem 1 (a)"), rep.section_id("Problem 1 (a) plot"), rep.section_id("Problem 2")) == ("1a", "1a plot", "2"),
       "a missing plot is recorded apart from the written part it belongs to")
 
+def zeros(titles):
+    """Which sections cannot recover points, given the score of each section (default 0)."""
+    from types import SimpleNamespace as NS
+    rep.figure_titles = {t for t in titles if "plot" in t}
+    return rep._identify_zero_scored_items(NS(items=[NS(problem_group=t, score=s, max_score=3, is_extra_credit=False)
+                                                     for t, s in titles.items()]))
+check(zeros({"Problem 2 (b)": 2, "Problem 2 (b) plot": 0}) == [], "a missing plot can be recovered if the written part was attempted")
+check(zeros({"Problem 2 (a)": 5, "Problem 2 (b)": 0, "Problem 2 (b) plot": 0}) == ["2b", "2b plot"], "not if that part was left blank, whatever the other parts scored")
+check(zeros({"Problem 2 (b)": 0, "Problem 2 (b) plot": 2}) == ["2b"], "a plot does not make up for a blank written part")
+check(zeros({"Problem 2": 1, "Problem 2 (b) plot": 0, "Problem 3 (a)": 0, "Problem 3 (b)": 1, "Problem 3 plot": 0}) == ["3a"],
+      "plots of undivided problems, and plots for a whole problem")
+check(zeros({"Problem 2 (a)(i)": 0, "Problem 2 (a)(ii)": 4, "Problem 2 (a) plot": 0, "Problem 2 (a)(i) plot": 0}) == ["2a(i)", "2a(i) plot"],
+      "sub-parts are told apart: a blank (a)(i) does not bar (a)(ii)")
+check(zeros({"Problem 1 (a)": 4, "Problem 2 plot": 0, "Problem 1 (c) plot": 0}) == ["2 plot", "1c plot"], "a plot with no written work to go by stays at 0")
+
+none = pdf([("head", 1), ("text", "no plot")], [("head", 2), ("text", "x")])
+kept = dict(SAY)
+SAY.clear(); SAY.update({n: {"look2": answer(images=(), met=False)} for n in ("Kim Lee", "Max Ray")})
+workdir("HWK", {"mode": "grade"}); exports({n: none if n in ("Kim Lee", "Max Ray") else good for n in pdfs})
+fx.patch_grader(score=lambda sid, label: 0 if "Max" in sid and label == "Problem 1" else None)
+_, meta = run("HWK")
+check((meta["Kim_Lee"]["zero_scored_items"], meta["Max_Ray"]["zero_scored_items"]) == ([], ["1a", "1a plot"]) and meta["Kim_Lee"]["final_score"] == 10,
+      "first pass: neither attached the plot; Max did not attempt the part at all")
+SAY.clear(); fx.patch_grader()
+cfg = yaml.safe_load(open("config.yaml"))
+cfg["paths"]["export_dir"] = "data/input/HWK_CORRECTIONS"; cfg["grading"]["assignment_name"] = "HWK_CORRECTIONS"
+yaml.safe_dump(cfg, open("config.yaml", "w"))
+for z in Path("data/input/inbox").glob("*.zip"):
+    z.unlink()
+exports(pdfs)
+_, meta = run("HWK_CORRECTIONS")
+check((meta["Kim_Lee"]["final_score"], meta["Max_Ray"]["final_score"]) == (14, 5), f"corrections: Kim's new plot earns its points; Max's does not ({meta['Kim_Lee']['final_score']}, {meta['Max_Ray']['final_score']})")
+SAY.update(kept)
+
 print("Gradescope")
 workdir("HWW", {"mode": "grade"}, gradescope=True); fx.patch_grader(); fx.patch_emailer()
 gs = FakeGS(); fakegs.install(gs)

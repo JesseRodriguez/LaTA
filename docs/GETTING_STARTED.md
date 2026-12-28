@@ -4,7 +4,12 @@
 > Gradescope to emailed feedback on its own -- see the [User Guide](USER_GUIDE.md). This page
 > covers installation, configuration, rubrics and grading one assignment at a time.
 
-This guide walks you through setting up and running LaTA from scratch, including detailed configuration reference, rubric writing, and troubleshooting.
+> **Setting LaTA up for the first time? Let an agent do it with you** -- it checks your
+> computer, installs what is missing, picks a model that fits, and stays until your first
+> assignment is graded: see [Getting started](../README.md#getting-started). This page is the
+> manual way, and the reference.
+
+This guide walks you through setting up and running LaTA by hand, with the configuration reference, rubric writing, and troubleshooting.
 
 ---
 
@@ -28,48 +33,43 @@ This guide walks you through setting up and running LaTA from scratch, including
 ### Required Software
 
 1. **Python 3.14+** -- LaTA uses modern Python features and type annotations.
-2. **uv** (recommended) -- Fast Python package manager. Install from [docs.astral.sh/uv](https://docs.astral.sh/uv/).
+2. **uv** -- Python package manager, which also fetches the right Python. Install from [docs.astral.sh/uv](https://docs.astral.sh/uv/).
 3. **A LaTeX distribution** with `pdflatex`:
-   - macOS: `brew install mactex` (full) or `brew install basictex` (minimal)
-   - Linux: `sudo apt-get install texlive-full`
-   - Windows: Install [MiKTeX](https://miktex.org/) or [TeX Live](https://www.tug.org/texlive/)
-4. **Ollama** running locally -- Download from [ollama.ai](https://ollama.ai), then pull your chosen models.
+   - macOS: `brew install --cask mactex-no-gui` (full), or `basictex` plus the packages the doctor names
+   - Linux: `sudo apt-get install texlive-latex-extra texlive-fonts-recommended`
+   - Windows: [MiKTeX](https://miktex.org/) or [TeX Live](https://www.tug.org/texlive/), or WSL2 and the Linux line (LaTA has not been tried on Windows)
+4. **A model server**: [llama.cpp](https://github.com/ggml-org/llama.cpp) for GGUF models (`brew install llama.cpp`), and/or [Ollama](https://ollama.com).
 
 ### Hardware Considerations
 
-LaTA has been tested at scale on the following hardware:
-
-- **Apple Mac Studio, M3 Ultra, 256 GB unified memory**
-- Grading model: `gpt-oss:120b` (120B parameter reasoning model)
-- Segmentation model: `gpt-oss:20b`
-- Throughput: approximately 1 problem/minute/student
-
-Smaller models (DeepSeek-R1:14b, QwQ:32b) require less memory and run faster, but have only been tested on smaller subsets. If you are running on a machine with less than 64 GB of RAM, you should use smaller models (14B--32B parameters).
+What counts is the memory the GPU can use: a graphics card's own memory, or about three
+quarters of an Apple Silicon Mac's. LaTA is developed and run on a Mac Studio (M3 Ultra,
+256 GB); see [Grader](#grader-rubric-evaluation) for what fits smaller machines. Below about
+24 GB there is no model we would grade students with.
 
 ---
 
 ## Installation
 
 ```bash
-git clone https://github.com/jarodz/LaTA.git
+git clone https://github.com/JesseRodriguez/LaTA.git
 cd LaTA
 uv sync
 ```
 
-Pull your chosen LLM models via Ollama:
+Then let LaTA look over the computer. It says what is missing, and which grading models fit,
+with the command to download each:
 
 ```bash
-# Example: reasoning model for grading
-ollama pull deepseek-r1:14b
-
-# Example: fast model for segmentation
-ollama pull llama3.1:8b
+uv run python -m lata.doctor
 ```
 
-Verify your LaTeX installation:
+Name the model in `config.yaml` ([Step 4](#step-4-configure-lata)), then grade a made-up
+homework with it. This checks everything from the model to the PDF reports, and compares the
+grades with what they should be:
 
 ```bash
-pdflatex --version
+uv run python -m lata.demo
 ```
 
 ---
@@ -215,22 +215,16 @@ grading:
 system:
   ollama_host: "http://localhost:11434/v1"   # Ollama API endpoint
 
-  segmenter:
-    model_name: "llama3.1:8b"                # Fast model for structure extraction
+  segmenter:                                 # optional, see Model Selection
+    model_name: "gpt-oss:20b"
     ollama_options:
       temperature: 0.0                       # Deterministic extraction
-      num_ctx: 32768                         # 32k context usually sufficient
+      num_ctx: 32768
       top_p: 0.1
       num_predict: 16384
 
   grader:
-    model_name: "deepseek-r1:14b"            # Reasoning model for grading
-    is_reasoning_model: true                 # Enable <think> tag processing
-    ollama_options:
-      temperature: 0.1                       # Low creativity for consistency
-      num_ctx: 65536                         # 64k+ for long derivations
-      repeat_penalty: 1.4                    # Anti-loop for reasoning models
-      repeat_last_n: 256
+    model: "Qwen3.8-Flash-Next"              # see Choosing the Grading Model
 
   timeout: 600                               # Max seconds to wait for the next bytes from the
                                              # server; multiplied by grading.concurrency
@@ -251,7 +245,8 @@ ignoring case, punctuation and version numbers -- `qwen`, `Qwen3.8-Flash-Next` a
 misremembered `132B-Flash-Next` all find the same model. If the name matches more than one,
 LaTA lists the candidates and stops rather than guessing.
 
-- **An Ollama model** is used through Ollama, exactly as before.
+- **An Ollama model** is used through Ollama, with a 32k context (set `ollama_options.num_ctx`
+  for another).
 - **A GGUF file** gets its own `llama-server`, started when the run begins with one slot per
   grading worker, and stopped when the run ends (including on Ctrl-C). Its log is written to
   `llama_server.log` in the assignment's output folder.
@@ -478,41 +473,25 @@ If grading fails after all retries, details are saved to `failed_submissions.yam
 
 ## Writing Effective Rubrics
 
+**[docs/agents/RUBRICS.md](agents/RUBRICS.md) is the full guide.** It is written for agents,
+which can draft a rubric from your assignment and solution ("make a rubric for HW3"), but
+everything in it holds when you write one by hand. Check the result with:
+
+```bash
+uv run python -m lata.check_rubric data/rubrics/HW1_rubric.yaml --solution data/solutions/HW1.tex
+```
+
 ### Grading Model
 
-LaTA uses **binary grading per criterion**: each rubric item is either fully awarded or fully missed. There is no partial credit within a single item. To achieve fine-grained scoring, use multiple small-point items.
-
-For example, instead of:
-
-```yaml
-- name: "Problem setup"
-  points: 10
-  description: "Did the student set up the problem correctly?"
-```
-
-Use:
-
-```yaml
-- name: "Correct governing equation"
-  points: 3
-  description: "Did the student write the correct PDE?"
-
-- name: "Boundary conditions"
-  points: 3
-  description: "Did the student state all boundary conditions?"
-
-- name: "Discretization scheme"
-  points: 4
-  description: "Did the student discretize using the specified method?"
-```
+LaTA uses **binary grading per criterion**: each rubric item is either fully awarded or fully missed. There is no partial credit within a single item. To achieve fine-grained scoring, use several items of a point or two: the method, an intermediate value, the final value, the interpretation.
 
 ### Tips
 
-- **Be specific in descriptions.** The description is what the LLM reads to decide scoring. "Did the student use the correct formula?" is much better than "Is the answer right?"
+- **Be specific in descriptions.** The description is what the LLM reads to decide scoring. "Did the student use the correct formula?" is much better than "Is the answer right?" Give values with a tolerance ("within 5 percent").
 - **Use REJECT for strict criteria.** Adding "REJECT any answer that does not explicitly show the free body diagram" forces the LLM to be strict.
 - **Keep names short.** The `name` field appears in the PDF and should be a concise label (5--10 words). Use `description` for detailed instructions.
 - **Extra credit items** use `is_extra_credit: true`. These are scored independently and added as bonus points above the section maximum.
-- **"Good faith attempt" items** (1--2 points, lenient description) encourage partial credit for students who tried but got the wrong answer.
+- **Give every part a "good faith attempt" item**, about a third of its points. Students who tried keep something, and a part that scores 0 cannot be made up in corrections.
 
 ---
 
@@ -520,13 +499,10 @@ Use:
 
 ### Segmenter (Structure Extraction)
 
-The segmenter extracts problem sections from student LaTeX files. It needs to be fast and precise, but does not need deep reasoning.
-
-| Model | Parameters | Speed | Notes |
-|-------|-----------|-------|-------|
-| `llama3.1:8b` | 8B | Fast | Reliable, good default |
-| `qwen2.5:7b` | 7B | Very fast | Lightweight alternative |
-| `gpt-oss:20b` | 20B | Moderate | Most accurate segmentation |
+Problems are found by their markers (`\Prob{1}`, `\section{Problem 1}`). Only when a
+submission has none is a small model in Ollama asked to split it, and the report is then
+held for you. `gpt-oss:20b` is what the reference setup uses. If students use a template with
+markers ([one to hand out](../examples/student_template.tex)) you can do without it.
 
 ### Using an OpenAI-Compatible Server (llama.cpp, vLLM)
 
@@ -575,14 +551,23 @@ Three settings that silently ruin grading on these servers:
 
 ### Grader (Rubric Evaluation)
 
-The grader compares student work against the reference solution. It needs strong reasoning and the ability to follow structured instructions.
+The grader compares student work against the reference solution. This is where quality is
+decided, so use the best model that fits. "Agreement" is how often it gave the same points per
+rubric item as a much larger commercial model, on past homework of the author's courses:
 
-| Model | Parameters | Speed | Notes |
-|-------|-----------|-------|-------|
-| `deepseek-r1:14b` | 14B | Fast | Good reasoning, low memory |
-| `qwen-qwq:32b` | 32B | Moderate | Strong alternative |
-| `deepseek-r1:32b` | 32B | Moderate | Stronger reasoning |
-| `gpt-oss:120b` | 120B | Slow | Best quality, only model tested at full scale |
+| Model | GPU memory | Plots | Agreement | |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next, UD-Q4_K_XL (GGUF) | 120 GB | yes | 0.95 (100 submissions) | the reference setup; has graded full classes |
+| Qwen3.8-Flash-Next, UD-IQ3_XXS (GGUF) | 90 GB | yes | not measured | the same model at stronger compression |
+| `gpt-oss:120b` (Ollama) | 70 GB | no | 0.87 (500 submissions) | graded a 180-student course for a term |
+| Qwen3.8-27B, Q8_0 (GGUF) | 35 GB | yes | 0.92 (**5 submissions only**) | promising, not established |
+| Qwen3.8-27B, UD-Q4_K_XL (GGUF) | 24 GB | yes | not measured | the same model at stronger compression |
+
+`uv run python -m lata.doctor` picks from this list for your computer, with the download
+commands. A model that did worse, GLM-5.3-Flash (0.75), often returned answers LaTA could not
+read, although it is larger than some of these: do not go by size or by general benchmarks.
+Newer models may well be better. Try one with `lata.demo --model NAME` first, then on work you
+have graded yourself.
 
 ### Reasoning Models vs Standard Models
 

@@ -15,8 +15,10 @@ venv/
 *.swp
 *.swo
 
-# Claude Code
-.claude/
+# Claude Code: the project's skills and rules are shared, everything else is personal
+.claude/*
+!.claude/skills/
+!.claude/settings.json
 
 # LaTA Data - Protect Student Privacy!
 # We keep directory structure via .gitkeep files but ignore actual data
@@ -59,3 +61,8 @@ test_submissions/
 
 # Jupyter notebooks
 *.ipynb_checkpoints/
+
+# Made by `python -m lata.demo`, and notes an agent keeps while setting LaTA up
+demo_run/
+SETUP_PROGRESS.md
+/examples/demo/rubric_figures.html

@@ -29,6 +29,7 @@ So that every total agrees (reports, Gradescope entry, setup, the audit), everyt
 needs "the rubric LaTA grades" gets it from graded_rubric().
 """
 
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -40,6 +41,29 @@ HOLDS = ("doubts", "deductions", "none")      # see pipeline.holds
 
 def is_figure_section(section: dict) -> bool:
     return bool(section.get("figure"))
+
+
+def part_id(title: str) -> Tuple[Optional[str], str]:
+    """(the part of the assignment a section title names, the rest of the title):
+    "Problem 1 (a)" -> "1a", "Problem 3" -> "3", "Problem 2 (a)(ii) plot" -> ("2a(ii)", "plot").
+    None for a title that does not start with "Problem N"."""
+    m = re.match(r"Problem\s+(\d+)\s*(?:\(([a-z])\))?\s*(?:\(([ivx]+|\d+)\))?", title or "", re.IGNORECASE)
+    if not m:
+        return None, (title or "").strip()
+    number, letter, sub = m.groups()
+    return number + (letter or "").lower() + (f"({sub.lower()})" if sub else ""), title[m.end():].strip()
+
+
+def related_parts(part: str, others) -> List[str]:
+    """The ids among `others` that the work for `part` belongs to: the part itself or its
+    sub-parts, else the closest part or problem containing it."""
+    number, letter, sub = re.fullmatch(r"(\d+)([a-z]?)(\(.+\))?", part).groups()
+    for scope in dict.fromkeys((part, number + letter)):
+        found = [o for o in others if o == scope or (scope != number and o.startswith(scope + "("))
+                 or (part == number and re.match(r"\d+", o).group(0) == number)]
+        if found:
+            return found
+    return [o for o in others if o == number]
 
 
 def split_sections(sections: List[dict]) -> Tuple[List[dict], List[dict]]:

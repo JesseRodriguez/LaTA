@@ -387,7 +387,7 @@ def _grade_and_report(options, output_dir, plans, total_problems,
     concurrency = options.concurrency
     print(f"\n📋 {len(plans)} student(s), {total_problems} problem(s) to grade "
           f"with {concurrency} slot{'s' if concurrency != 1 else ''}")
-    if concurrency > 1:
+    if concurrency > 1 and not grader.config['system']['grader'].get('served_from'):
         print(f"   The grading server must allow at least {concurrency} parallel requests "
               f"(Ollama: OLLAMA_NUM_PARALLEL >= {concurrency}), or the extra requests just queue.")
 

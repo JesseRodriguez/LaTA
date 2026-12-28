@@ -1,0 +1,23 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,graphicx,float}
+\newcommand{\Prob}[1]{\par\medskip{\large\textbf{Problem #1}}\par\smallskip}
+\begin{document}
+\Prob{1}
+(a) Conservation of mass for the tank:
+\[ A\frac{dh}{dt} = -a\sqrt{2gh} \]
+Separate and integrate from $h_0$ to $h$:
+\[ 2\left(\sqrt{h}-\sqrt{h_0}\right) = -\frac{a}{A}\sqrt{2g}\,t, \qquad h(t) = \left(\sqrt{h_0}-\frac{a}{2A}\sqrt{2g}\,t\right)^2 \]
+
+(b) Set $h=0$: $t = \frac{A}{a}\sqrt{\frac{2h_0}{g}}$. The hole has $a = \pi(0.02)^2 = 1.257\times10^{-3}$ m$^2$, so
+\[ t = \frac{0.5}{1.257\times10^{-3}}\sqrt{\frac{2.4}{9.81}} = 196.8\ \text{s}. \]
+
+(c) Yes. There is twice as much water in the tank, so it takes twice as long to empty.
+
+\Prob{2}
+(a) $\tau = RC = 10000\cdot 47\times10^{-6} = 0.47$ s. The loop equation is $RC\dot v + v = V_s$, which gives
+$v(t) = V_s(1-e^{-t/\tau})$ with $V_s = 5$ V.
+
+(b) $v=4$: $t = \tau\ln(5/4) = 0.47(0.2231) = 0.105$ s.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{ben.pdf}\end{figure}
+\end{document}

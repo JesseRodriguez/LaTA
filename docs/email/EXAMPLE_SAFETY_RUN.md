@@ -68,7 +68,7 @@ All safety checks passed!
 ### Step 2: Test Email System
 
 ```bash
-$ uv run test_email_safety.py --to you@university.edu
+$ uv run python -m lata.email_check --to you@university.edu
 ================================================================================
 EMAIL SAFETY TEST
 ================================================================================

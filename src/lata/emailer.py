@@ -162,7 +162,7 @@ class FeedbackEmailer:
             self.email_backend = 'smtp'
 
         # SMTP settings
-        self.smtp_server = self.email_config.get('smtp_server', 'mail.engr.oregonstate.edu')
+        self.smtp_server = self.email_config.get('smtp_server')
         self.smtp_port = self.email_config.get('smtp_port', 25)
         self.use_ssl = self.email_config.get('use_ssl', False)
         self.use_tls = self.email_config.get('use_tls', True)
@@ -254,9 +254,10 @@ class FeedbackEmailer:
         if not re.match(pattern, email):
             return False
 
-        # Oregon State domain validation (safety check)
-        if not email.endswith('@oregonstate.edu'):
-            print(f"⚠️  Warning: Non-OSU email detected: {email}")
+        # Safety check: an address outside the university's domain (email.student_domain)
+        domain = str(self.email_config.get('student_domain') or '').lstrip('@').lower()
+        if domain and not re.search(rf'[@.]{re.escape(domain)}$', email.lower()):
+            print(f"⚠️  Warning: not a {domain} address: {email}")
 
         return True
 
@@ -272,6 +273,9 @@ class FeedbackEmailer:
         print("SMTP AUTHENTICATION")
         print("=" * 80)
         print()
+
+        if not self.smtp_server:
+            raise RuntimeError("email.smtp_server is not set in the config (your university's outgoing mail server)")
 
         # Prompt for credentials if not provided
         if username is None:

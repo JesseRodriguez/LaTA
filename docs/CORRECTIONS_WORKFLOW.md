@@ -302,6 +302,16 @@ grade items by `problem_group` and checks if the total score for that group is
 
 - `"Problem 1 (a)"` becomes `"1a"`
 - `"Problem 3"` becomes `"3"`
+- `"Problem 2 (a)(ii)"` becomes `"2a(ii)"`: sub-parts are separate (before v2.3.0 a zero on
+  one barred its siblings too)
+
+**A missing plot is not final if the sub-problem was attempted.** A section graded from
+figures, such as `"Problem 2 (b) plot"`, belongs to the written part `"Problem 2 (b)"`. If the
+student scored anything there (the good-faith item is enough), a plot section at 0 is not
+recorded, and a plot handed in with the corrections earns its points. If the written part
+is 0 as well, both are recorded (`"2b"`, `"2b plot"`). A plot for a whole problem belongs to
+all of its parts, and a plot without any written part stays at 0. This is decided when the
+first pass is graded, so it does not change assignments already graded.
 
 These identifiers are stored in `grading_metadata.yaml` under each student's
 `zero_scored_items` list.

@@ -1,0 +1,29 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,graphicx,float}
+\newcommand{\Prob}[1]{\par\medskip{\large\textbf{Problem #1}}\par\smallskip}
+\begin{document}
+\Prob{1}
+(a) The volume of water changes only by what leaves through the hole of area
+$a = \pi d^2/4 = 3.1416\times10^{-4}$ m$^2$:
+\[ A\frac{dh}{dt} = -a\sqrt{2gh}. \]
+Separating variables and using $h(0)=h_0$,
+\[ \int_{h_0}^{h}\frac{dh}{\sqrt{h}} = -\frac{a}{A}\sqrt{2g}\,t
+\quad\Rightarrow\quad h(t) = \left(\sqrt{h_0} - \frac{a}{2A}\sqrt{2g}\,t\right)^2. \]
+
+(b) The tank is empty when $h=0$:
+\[ t_e = \frac{A}{a}\sqrt{\frac{2h_0}{g}} = \frac{0.5}{3.1416\times10^{-4}}\sqrt{\frac{2(1.2)}{9.81}}
+= 787.2\ \text{s} \approx 13.1\ \text{min}. \]
+
+(c) No. $t_e \propto \sqrt{h_0}$, so doubling the height multiplies the time by $\sqrt{2} = 1.414$, to 1113 s.
+The volume doubles, but the water also leaves faster while the level is higher.
+
+\Prob{2}
+(a) Kirchhoff's voltage law gives $RC\,\dfrac{dv}{dt} + v = V_s$ with $v(0)=0$. The time constant is
+$\tau = RC = (10^4)(47\times10^{-6}) = 0.47$ s, and
+\[ v(t) = V_s\left(1 - e^{-t/\tau}\right) = 5\left(1 - e^{-t/0.47}\right)\ \text{V}. \]
+
+(b) Setting $v = 4$ V,
+\[ t = -\tau\ln\left(1-\frac{4}{5}\right) = 0.47\ln 5 = 0.756\ \text{s}. \]
+\begin{figure}[H]\centering\includegraphics[width=0.7\textwidth]{p2b.pdf}\end{figure}
+\end{document}

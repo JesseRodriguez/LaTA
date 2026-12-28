@@ -142,9 +142,14 @@ What worked, and what did not, when these were tested against a term of TA-grade
 - **Say when an item applies**: "every plot *that is attached* has labels on both axes".
 - **Put extra-credit figures in a section of their own**, marked `is_extra_credit: true`.
 - **Do not put answers in `asked`**: its values are treated as given and may appear in hints.
-- In **corrections**, a section that scored 0 the first time cannot recover points, as for
-  written sections -- so a missing plot stays missing, but a wrong one (with its "attached"
-  point) can be corrected. A missing plot does not affect the written part it belongs to.
+- In **corrections**, a missing plot can be made up if the student attempted the sub-problem
+  it belongs to: scoring anything on `Problem 2 (d)`, such as its good-faith item, keeps
+  `Problem 2 (d) plot` open. If that part is 0 too, neither can recover
+  ([details](CORRECTIONS_WORKFLOW.md#zero-scored-items)).
+
+An agent can write these items with you: see [docs/agents/RUBRICS.md](agents/RUBRICS.md).
+Either way, read each figure item yourself before using it. `lata.check_rubric` makes a page
+with the wording next to the reference figure.
 
 ## How well it works
 

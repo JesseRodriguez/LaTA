@@ -1,0 +1,77 @@
+# The demo homework's rubric. Also a model for your own: see docs/agents/RUBRICS.md.
+# MAPPING: problem in the solution -> sections, each a list of yes/no items
+
+"Problem 1":
+  - title: "Problem 1 (a)"
+    items:
+      - name: "Correct water balance."
+        points: 1
+        description: "Did the student set the rate of change of the water volume equal to minus the outflow through the hole, obtaining $A\\,dh/dt=-a\\sqrt{2gh}$ or an equivalent equation?"
+      - name: "Correct water height."
+        points: 2
+        description: "Did the student separate variables, apply $h(0)=h_0$, and obtain $h(t)=\\left(\\sqrt{h_0}-\\frac{a}{2A}\\sqrt{2g}\\,t\\right)^2$ or an algebraically equivalent expression, with or without numbers substituted?"
+      - name: "Good faith attempt on problem 1(a)"
+        points: 1
+        description: "Did the student give a good faith attempt to solve problem 1(a) (i.e. do anything at all beyond setting it up)? Be lenient with this criterion."
+
+  - title: "Problem 1 (b)"
+    items:
+      - name: "Correct condition for an empty tank."
+        points: 1
+        description: "Did the student set $h=0$ in their height expression, or use $t=(A/a)\\sqrt{2h_0/g}$ or an equivalent relation, to find the emptying time? Judge the method only; the numerical value is graded separately."
+      - name: "Correct emptying time."
+        points: 1
+        description: "Did the student obtain an emptying time of $787.2$ s ($13.1$ min) within 5 percent of the reference-solution value after conversion to matching units?"
+      - name: "Good faith attempt on problem 1(b)"
+        points: 1
+        description: "Did the student give a good faith attempt to solve problem 1(b) (i.e. do anything at all beyond setting it up)? Be lenient with this criterion."
+
+  - title: "Problem 1 (c)"
+    items:
+      - name: "Correct effect of the height."
+        points: 2
+        description: "Did the student conclude that the time does not double but grows by a factor of $\\sqrt{2}$ (about 1.41), or equivalently scales with $\\sqrt{h_0}$?"
+      - name: "Correct explanation."
+        points: 1
+        description: "Did the student explain the result, either from the dependence of the emptying time on $\\sqrt{h_0}$ or by noting that the water leaves faster when it is deeper? A correct explanation in words is sufficient; no equation is required."
+      - name: "Good faith attempt on problem 1(c)"
+        points: 1
+        description: "Did the student give a good faith attempt to solve problem 1(c) (i.e. do anything at all beyond setting it up)? Be lenient with this criterion."
+
+"Problem 2":
+  - title: "Problem 2 (a)"
+    items:
+      - name: "Correct time constant."
+        points: 1
+        description: "Did the student obtain the time constant $\\tau=RC=0.47$ s within 5 percent of the reference-solution value after conversion to matching units?"
+      - name: "Correct capacitor voltage."
+        points: 2
+        description: "Did the student obtain $v(t)=V_s(1-e^{-t/RC})$, or the same expression with $V_s=5$ V and $RC=0.47$ s substituted?"
+      - name: "Good faith attempt on problem 2(a)"
+        points: 1
+        description: "Did the student give a good faith attempt to solve problem 2(a) (i.e. do anything at all beyond setting it up)? Be lenient with this criterion."
+
+  - title: "Problem 2 (b)"
+    items:
+      - name: "Correct time to reach 4 V."
+        points: 2
+        description: "Did the student obtain $t=0.756$ s within 5 percent of the reference-solution value after conversion to matching units?"
+      - name: "Good faith attempt on problem 2(b)"
+        points: 1
+        description: "Did the student give a good faith attempt to solve problem 2(b) (i.e. do anything at all beyond setting it up)? Be lenient with this criterion."
+
+  # Graded from the plot in the PDF, not from the LaTeX: see docs/FIGURES.md
+  - title: "Problem 2 (b) plot"
+    figure:
+      reference: p2b.pdf
+      asked: "Plot the capacitor voltage v(t) from t = 0 to 2.5 s."
+    items:
+      - name: "Plot attached."
+        points: 1
+        description: "A plot of voltage against time is included."
+      - name: "Correct curve."
+        points: 3
+        description: "The curve starts at 0 V at t = 0, rises steeply at first and ever more slowly after that (no straight line, no overshoot), passes about 3.2 V (2.8 to 3.5) at 0.5 s, and levels off just under 5 V (4.8 to 5) by 2.5 s. Extra curves or marked points are fine."
+      - name: "Axes labeled."
+        points: 1
+        description: "Both axes of the plot that is attached have a label naming the quantity (time and voltage, in words or symbols). Units are not required."

@@ -69,6 +69,15 @@ ARCH_PROFILES = {
         "ctx_per_slot": 32768,
         "note": "reasoning_effort=low; no reasoning budget (it returns empty output)",
     },
+    # Qwen3.8-27B and relatives: the same template, with the same xhigh default. (Other
+    # models of this architecture ignore the setting.)
+    "qwen35": {
+        "chat_template_kwargs": {"reasoning_effort": "low"},
+        "openai_options": {"temperature": 0.1, "top_p": 0.9, "presence_penalty": 0.2,
+                           "max_tokens": 16384},
+        "ctx_per_slot": 32768,
+        "note": "reasoning_effort=low",
+    },
     # DeepSeek V4-Flash: thinks at length and needs its thinking bounded, or it spends the
     # whole token budget reasoning and returns no answer.
     "deepseek_v4": {
@@ -80,6 +89,9 @@ ARCH_PROFILES = {
         "note": "thinking capped at 28k tokens so it always produces an answer",
     },
 }
+# Ollama models named with grader.model. Without num_ctx Ollama picks a context length from
+# the memory it finds, and on small machines silently cuts prompts that do not fit.
+OLLAMA_OPTIONS = {"temperature": 0.1, "top_p": 0.9, "num_ctx": 32768, "num_predict": 16384}
 DEFAULT_PROFILE = {
     "openai_options": {"temperature": 0.1, "top_p": 0.9, "max_tokens": 16384},
     "ctx_per_slot": 32768,
@@ -209,6 +221,29 @@ def resolve_model(query: str, ollama_host: str, model_dirs: List[str]) -> ModelC
         return starts[0]
     listing = "\n".join(f"     - {c.describe()}" for c in matches)
     raise RuntimeError(f"{query!r} matches {len(matches)} models; be more specific:\n{listing}")
+
+
+def sees_images(config: dict) -> Optional[bool]:
+    """Whether the configured grading model accepts images; None if it cannot be told."""
+    system = config.get('system', {})
+    grader = system.get('grader', {})
+    if grader.get('base_url') and grader.get('model_name'):
+        return grader.get('sees_images')
+    host = system.get('ollama_host', 'http://localhost:11434/v1')
+    if grader.get('model'):
+        found = resolve_model(grader['model'], host, system.get('model_dirs') or DEFAULT_MODEL_DIRS)
+        if found.kind == "gguf":
+            return bool(found.mmproj)
+        name = found.name
+    else:
+        name = grader.get('model_name')
+    try:
+        req = urllib.request.Request(re.sub(r"/v1/?$", "", host.rstrip("/")) + "/api/show",
+                                     json.dumps({"model": name}).encode(), {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return "vision" in json.load(r).get("capabilities", [])
+    except Exception:
+        return None
 
 
 def read_gguf_architecture(path: Path) -> str:
@@ -394,7 +429,7 @@ def prepare_grader(config: dict, concurrency: int, log_dir: Optional[Path] = Non
     if found.kind == "ollama":
         grader.setdefault('backend', 'ollama')
         grader['model_name'] = found.name
-        grader.setdefault('ollama_options', {})
+        grader['ollama_options'] = {**OLLAMA_OPTIONS, **(grader.get('ollama_options') or {})}
         print(f"   Served by Ollama. It must allow {concurrency} parallel request(s): "
               f"set OLLAMA_NUM_PARALLEL >= {concurrency} and restart Ollama.")
         return None

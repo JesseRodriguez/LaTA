@@ -1,5 +1,51 @@
 # Release Notes
 
+## v2.3.0 -- Set up by an agent
+
+A professor can clone LaTA, open Claude Code (or another coding agent) in the folder and say
+"help me set up LaTA". The agent looks at the computer, installs what is missing, picks a
+grading model that fits, and stays until the first assignment is graded. This is now the
+[recommended way to start](README.md#getting-started).
+
+- **New: guides for agents.** `AGENTS.md` (also read by Claude Code through `CLAUDE.md`), with
+  [setup](docs/agents/SETUP.md) and [writing a rubric](docs/agents/RUBRICS.md) from an
+  assignment and its solution. The rubric guide has the instructor review every figure item
+  one at a time, since its wording decides which plots are accepted. In Claude Code they are
+  also the skills `/setup-lata` and `/make-rubric`.
+- **New: agents are kept away from student work.** The guides forbid opening `data/input/` and
+  `data/output/`, and `.claude/settings.json` blocks Claude Code from reading them.
+- **New commands** (all `uv run python -m ...`):
+  - `lata.doctor` -- what this computer can run, what is missing and how to fix it, and which
+    grading models fit, with what is known about each;
+  - `lata.demo` -- grades a made-up homework (`examples/demo/`) with your model, from the export
+    to the PDF reports, and compares the grades with what they should be;
+  - `lata.check_rubric` -- checks a rubric against its solution: labels, points, lost LaTeX
+    backslashes, values without a tolerance or not in the solution, missing reference figures;
+    and makes a page of the figure items beside their reference figures;
+  - `lata.email_check` -- sends you a test email.
+- **Changed: a missing plot can be made up in corrections** if the student attempted the
+  sub-problem it belongs to (scored anything on it, such as the good-faith item).
+- **Fixed:** in corrections, sub-parts such as "Problem 2 (a)(i)" and "(a)(ii)" were treated as
+  one section, so a zero on one blocked recovery on the others.
+- **Fixed:** an Ollama model named with `grader.model` ran with Ollama's own default context,
+  which on smaller machines can cut long prompts short without a word. It is now 32k.
+- **Fixed:** Qwen3.8-27B would have been served at its highest reasoning effort, at which the
+  larger model of the family often returns nothing. It now gets `low`, like the larger one.
+- **Changed:** nothing in the code or example config assumes Oregon State any more. Set
+  `email.student_domain` to be warned about addresses outside your university.
+- New example rubric, in the style that has worked best; a LaTeX template for students
+  (`examples/student_template.tex`); model advice brought up to date.
+- Tests run in parallel (`tests/run_all.py`).
+
+**Tested:** the demo with the reference model on the reference Mac. The models suggested for
+smaller computers, and Linux with NVIDIA cards, have not been run with this release.
+
+**Upgrading.** `git pull`, then `uv sync --extra gradescope` (plain `uv sync` removes the
+Gradescope extra). If you send by SMTP and never set `email.smtp_server`, set it now: the
+Oregon State server is no longer the default. For the warning about outside addresses, add
+`student_domain: "university.edu"` under `email:`. Rubrics and grades are not affected; the
+corrections change applies to first passes graded from now on.
+
 ## v2.2.0 -- Plots and sketches
 
 LaTA can grade the figures in a student's PDF. It is in **shadow mode** by default: nothing

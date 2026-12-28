@@ -1,0 +1,24 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,graphicx,float}
+\newcommand{\Prob}[1]{\par\medskip{\large\textbf{Problem #1}}\par\smallskip}
+\begin{document}
+\Prob{1}
+(a) Rate of change of volume = $-$ outflow. With $a=\pi(0.02)^2/4 = 3.14\times10^{-4}$ m$^2$,
+\[ A h' = -a\sqrt{2gh} \;\Rightarrow\; h^{-1/2}\,dh = -\frac{a}{A}\sqrt{2g}\,dt \;\Rightarrow\;
+2\sqrt{h}-2\sqrt{h_0} = -\frac{a}{A}\sqrt{2g}\,t \]
+so
+\[ h(t) = \left[\sqrt{h_0}-\frac{a\sqrt{2g}}{2A}t\right]^2 = \left[1.0954 - 0.001392\,t\right]^2. \]
+
+(b) $h=0$ when $t = 1.0954/0.001392 = 787$ s, about 13 minutes.
+
+(c) No, only about 1.41 times as long. From (b), $t = \frac{A}{a}\sqrt{2h_0/g}$ goes like $\sqrt{h_0}$, so twice
+the height gives $\sqrt2$ times the time, because the water comes out faster when it is deeper.
+
+\Prob{2}
+(a) KVL: $V_s = iR + v$ and $i = C\,dv/dt$, so $RC\,v' + v = V_s$. $\tau = RC = 0.47$ s. With $v(0)=0$:
+\[ v(t) = 5(1-e^{-t/0.47}). \]
+
+(b) $4 = 5(1-e^{-t/0.47})$ so $e^{-t/0.47} = 0.2$ and $t = 0.47\ln(5) = 0.756$ s.
+\begin{figure}[H]\centering\includegraphics[width=0.75\textwidth]{ada.pdf}\caption{Capacitor voltage}\end{figure}
+\end{document}

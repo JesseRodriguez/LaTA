@@ -23,10 +23,10 @@ Example output:
 
 The following emails will be sent:
 
-  1. John Smith                     → jsmith@oregonstate.edu
+  1. John Smith                     → jsmith@university.edu
      PDF: Feedback_John_Smith.pdf (245.3 KB)
 
-  2. Jane Doe                       → jdoe@oregonstate.edu
+  2. Jane Doe                       → jdoe@university.edu
      PDF: Feedback_Jane_Doe.pdf (198.7 KB)
 
 ... and 48 more students
@@ -46,10 +46,10 @@ Send emails to only specific test addresses first:
 
 ```bash
 # Send ONLY to yourself
-python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu
+python post_grading.py send-feedback --test-recipients your_email@university.edu
 
 # Send to a few test addresses
-python post_grading.py send-feedback --test-recipients email1@oregonstate.edu email2@oregonstate.edu
+python post_grading.py send-feedback --test-recipients email1@university.edu email2@university.edu
 ```
 
 **The confirmation prompt is SKIPPED in test mode** (faster testing).
@@ -90,7 +90,7 @@ python verify_email_mappings.py
 This will:
 - ✅ Show all student → email → PDF mappings
 - ✅ Check for duplicate emails
-- ✅ Validate email domains (@oregonstate.edu)
+- ✅ Validate email domains (@university.edu)
 - ✅ Check PDF sizes
 - ✅ Verify name-to-PDF consistency
 - ✅ List any missing PDFs
@@ -109,7 +109,7 @@ Then review the CSV in Excel/Numbers to visually verify the mappings.
 Test that AppleScript email works:
 
 ```bash
-python test_email_safety.py --to your_email@oregonstate.edu
+uv run python -m lata.email_check --to your_email@university.edu
 ```
 
 This sends a test email to yourself with a test PDF attachment.
@@ -122,7 +122,7 @@ Send to yourself using a real student's PDF:
 # First, find a student email in your export
 # Then send ONLY to yourself, not to the student
 
-python post_grading.py send-feedback --test-recipients your_email@oregonstate.edu
+python post_grading.py send-feedback --test-recipients your_email@university.edu
 ```
 
 Verify:
@@ -139,9 +139,9 @@ Pick 2-3 students you know well (TAs, friends in the class, etc.):
 
 ```bash
 python post_grading.py send-feedback --test-recipients \
-    ta@oregonstate.edu \
-    friend@oregonstate.edu \
-    another_test@oregonstate.edu
+    ta@university.edu \
+    friend@university.edu \
+    another_test@university.edu
 ```
 
 Ask them to verify:
@@ -173,7 +173,7 @@ Type `YES` to confirm and send.
 The verification script checks for:
 
 ### 1. Email Domain Validation
-- Warns if any emails are not @oregonstate.edu
+- Warns if any emails are not @university.edu
 - Helps catch typos or incorrect email addresses
 
 ### 2. Duplicate Email Detection
@@ -279,9 +279,9 @@ If you start sending and realize there's an issue:
 Before sending feedback emails to students:
 
 - [ ] Run `python verify_email_mappings.py` - all checks pass?
-- [ ] Run `python test_email_safety.py --to your_email@oregonstate.edu` - test email received?
+- [ ] Run `uv run python -m lata.email_check --to your_email@university.edu` - test email received?
 - [ ] Review verification report CSV (if exported)
-- [ ] Test with `--test-recipients your_email@oregonstate.edu` - correct PDF received?
+- [ ] Test with `--test-recipients your_email@university.edu` - correct PDF received?
 - [ ] Test with 2-3 real students using `--test-recipients` - feedback confirmed?
 - [ ] Review confirmation prompt when sending to everyone
 - [ ] Type `YES` only after verifying the preview looks correct
