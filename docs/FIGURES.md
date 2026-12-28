@@ -10,6 +10,19 @@ vision model in Ollama.
 or a grade. Compare its page of results with your own grading, adjust the rubric, and switch
 to `grade` when you are satisfied.
 
+## What changes in your workflow
+
+| | Shadow mode | Grade mode |
+|---|---|---|
+| Students | nothing: no pages to mark, same `.tex` and PDF uploads | nothing |
+| Rubric YAML | add a section with `figure:` for each plot | same |
+| Reference figures | put them beside the solution `.tex` | same |
+| Gradescope outline | leave as it is; you still grade the plots there | move the plot points from the hand-graded question into LaTA's question (and into its "No .tex file" item, if it has one), so the assignment's total stays the same |
+| Config | nothing (`shadow` is the default) | `figures: {mode: grade}`, and take the plot points out of `points_awarded_elsewhere` |
+
+A Gradescope outline item per plot is not needed. LaTA enters one grade, on its own
+question, with the plots included.
+
 ## Setting it up
 
 **1. Give each plot its own rubric section**, with a `figure:` entry. Sections without one
@@ -108,6 +121,13 @@ What worked, and what did not, when these were tested against a term of TA-grade
 
 - **Say what a correct figure shows, in values readable from the axes**: where a curve starts
   and ends, where it levels off, a peak. "Correct plot" gives the model nothing to check.
+- **The description is the standard, not the reference.** The reference is shown to the model
+  as one correct example, so a plot that fits the description but differs from the reference
+  is credited. When the instructor went over the disagreements, this was behind most of the
+  plots LaTA should not have accepted. Look at the reference and write down each feature a
+  wrong plot would get wrong (which curve is above, where it bends, when it levels off),
+  then ask: could a wrong plot still fit this sentence? Leave out what a correct plot may
+  do differently.
 - **Give a tolerance.** "A slope of -2 (between -1.7 and -2.3)", "about 61 (60 to 62)".
   Without one, a curve that is slightly off is a coin toss.
 - **One item per thing**, and a separate item for "Plot attached". When a plot is missing,
@@ -145,7 +165,11 @@ were chosen because a TA took points off, so errors are far more common here tha
 
 - **When it is wrong, it is usually lenient.** 133 of the 177 problems matched the TA on every
   item, 30 missed a deduction only, and 14 had at least one deduction the TA did not make.
-- The TA is not always right, and these numbers count every disagreement against LaTA.
+- **The TAs were often the ones who were wrong.** The table counts every disagreement against
+  LaTA. The instructor then judged all 56 from the figures alone, without seeing who had said
+  what, and sided with LaTA on 36. Counting those for LaTA, it was right on 762 of 782 items
+  (97.4%, against 92.8% in the table). Items on which LaTA and the TA agreed were not
+  checked again, so a mistake both made is not counted.
 - The second reading in step 3 changed little here: it removed two wrong deductions and two
   right ones.
 - Showing the student's and the reference figure side by side in one image was no better than

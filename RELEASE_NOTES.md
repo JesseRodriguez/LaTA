@@ -26,8 +26,10 @@ test results.
 
 **How well it works.** Against TA grading of 177 plot problems from students not used for
 tuning, it made 103 of the TAs' 144 deductions (72%) and 15 the TAs did not in 638 credited
-items (2.4%). When it is wrong it is usually lenient. Items about formatting did not work
-(2 of 11). Hand-drawn sketches are essentially untested.
+items (2.4%). The instructor then judged the 56 disagreements blind and sided with LaTA on
+36, which puts it right on 762 of 782 items (97.4%). Most of its remaining mistakes were
+plots that fit the rubric's description but not the reference figure, so descriptions need
+to be specific. Hand-drawn sketches are essentially untested.
 
 **Upgrading.** `uv sync` (adds PyMuPDF). Rubrics without `figure:` entries grade exactly as
 before. Problems graded by an earlier version with a server LaTA started are graded once more
