@@ -16,9 +16,9 @@ to `grade` when you are satisfied.
 |---|---|---|
 | Students | nothing: no pages to mark, same `.tex` and PDF uploads | nothing |
 | Rubric YAML | add a section with `figure:` for each plot | same |
-| Reference figures | put them beside the solution `.tex` | same |
+| Reference figures | put them in a folder named after the solution | same |
 | Gradescope outline | leave as it is; you still grade the plots there | move the plot points from the hand-graded question into LaTA's question (and into its "No .tex file" item, if it has one), so the assignment's total stays the same |
-| Config | nothing (`shadow` is the default) | `figures: {mode: grade}`, and take the plot points out of `points_awarded_elsewhere` |
+| Config | answer `shadow` when `lata.setup_watch` asks about the plots | answer `grade`; it leaves the plots out of `points_awarded_elsewhere` |
 
 A Gradescope outline item per plot is not needed. LaTA enters one grade, on its own
 question, with the plots included.
@@ -35,7 +35,7 @@ are graded from the LaTeX as before.
 
   - title: "Problem 2 (d) plot"           # graded from the figures in the PDF
     figure:
-      reference: HW4_2d.pdf               # a correct figure (or a list), beside the solution .tex
+      reference: p2d.pdf                  # a correct figure (or a list), in the solution's folder
       asked: "Plot the explicit Euler and exact solutions for 0 to 5 years."
     items:
       - name: "Plot attached"
@@ -51,10 +51,27 @@ are graded from the LaTeX as before.
 
 | `figure:` field | |
 |---|---|
-| `reference` | file name(s) of a correct figure (PDF, PNG, JPG). Looked for in `paths.figures_dir`, then beside the solution `.tex`. Optional, but recommended |
+| `reference` | file name(s) of a correct figure (PDF, PNG, JPG). Looked for in `paths.figures_dir`, then in the solution's folder (below). Optional, but recommended |
 | `asked` | what the student was asked to draw, in a sentence. Values given here may appear in hints |
 
-**2. Choose the mode** in the config (or per assignment, under its `grading:`):
+Keep each homework's figures in **a folder named after its solution**, so that names like
+`p1a.png` can repeat from one homework to the next. The `.tex` can be beside the folder or in it:
+
+```
+data/solutions/
+  ME461-HW4-SOLUTION.tex
+  ME461-HW4-SOLUTION/
+    p1a.png
+    p2d.pdf
+```
+
+When that folder exists, LaTA looks nowhere else for the solution's figures (except in
+`paths.figures_dir`, if set), so it never uses another homework's `p1a.png` by mistake. Without
+one, figures are looked for beside the `.tex`. Subfolders work too: `reference: plots/p1a.png`.
+
+**2. Choose the mode.** `lata.setup_watch` asks for each assignment whose rubric has plots, and
+writes the answer into that assignment's entry. By hand, it goes in the config for all
+assignments, or under one assignment's own `grading:`:
 
 ```yaml
 grading:

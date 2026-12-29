@@ -173,7 +173,8 @@ Use one that is over and has been graded by hand, if there is one: then there is
 compare with, and nothing is at stake.
 
 1. **Solution** in `data/solutions/<NAME>.tex`, each problem starting with `\Prob{1}` or
-   `\section*{Problem 1}`. If theirs is different, offer to add the markers to a copy. Reference figures for plots go in the same folder.
+   `\section*{Problem 1}`. If theirs is different, offer to add the markers to a copy. Reference figures for plots go in
+   a folder named after the solution, `data/solutions/<NAME>/`.
 2. **Students' template.** Their files should have the same markers, or LaTA has to guess
    where problems start. `examples/student_template.tex` can be handed out as it is.
    Existing submissions without markers: ask how the template looks, and test on a few.

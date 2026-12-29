@@ -24,6 +24,7 @@ holds student work: it stays in data/output like the reports.
 """
 
 import json
+import re
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
@@ -56,7 +57,7 @@ def _figure(src: str, caption: str) -> str:
 
 
 def _references(output_dir: Path, config: dict) -> str:
-    """The reference figures, rendered once into figures_reference/."""
+    """The reference figures, rendered into figures_reference/."""
     import yaml
     rubric = figure_rubric(yaml.safe_load(rubric_path(config).read_text()) or {})
     names = list(dict.fromkeys(n for secs in rubric.values() for s in secs for n in reference_names(s)))
@@ -65,10 +66,9 @@ def _references(output_dir: Path, config: dict) -> str:
         path = next((d / name for d in reference_dirs(config) if (d / name).exists()), None)
         if path is None:
             continue
-        png = output_dir / "figures_reference" / f"{Path(name).stem}.png"
-        if not png.exists() or png.stat().st_mtime < path.stat().st_mtime:
-            png.parent.mkdir(parents=True, exist_ok=True)
-            png.write_bytes(figures.render_file(path))
+        png = output_dir / "figures_reference" / (re.sub(r"[^\w.-]+", "_", name) + ".png")    # 1/a.png and 2/a.png stay apart
+        png.parent.mkdir(parents=True, exist_ok=True)
+        png.write_bytes(figures.render_file(path))
         out.append(_figure(f"figures_reference/{png.name}", name))
     return f'<h3>Reference figures</h3><div class="figs ref">{"".join(out)}</div>' if out else ""
 

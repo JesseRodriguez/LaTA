@@ -1,5 +1,18 @@
 # Release Notes
 
+## v2.3.1 -- Plots set per assignment
+
+- **New: `lata.setup_watch` asks what to do with the plots** of each assignment whose rubric has
+  some: `grade`, `shadow` or `off`. The answer goes into that assignment's entry only, and the
+  points graded by hand are worked out to match. It also says what LaTA's Gradescope question
+  should be worth and which reference figures are missing. Corrections default to what their
+  first pass does.
+- **New: a folder of reference figures per solution**, `data/solutions/HW1/` for `HW1.tex` (which
+  may also be in the folder). When it exists LaTA looks only there, so two homeworks can both
+  have a `p1a.png`. Figures beside the `.tex` still work when there is no such folder.
+- **Fixed:** two reference figures with the same name in different subfolders, or with different
+  extensions, were shown as one on the page of graded figures.
+
 ## v2.3.0 -- Set up by an agent
 
 A professor can clone LaTA, open Claude Code (or another coding agent) in the folder and say

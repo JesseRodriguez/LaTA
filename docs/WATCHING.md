@@ -12,7 +12,8 @@ hand-graded questions and published the grades, type `send`.
 
 ## Setup
 
-1. Put each assignment's rubric in `data/rubrics/` and its solution in `data/solutions/`.
+1. Put each assignment's rubric in `data/rubrics/` and its solution in `data/solutions/`
+   (reference figures for plots go in a folder named after the solution, [details](FIGURES.md#setting-it-up)).
 2. List the assignments in `config.yaml` (the rest of the file is shared by all of them):
 
    ```yaml
@@ -73,11 +74,12 @@ It lists the course's `.tex` assignments, each paired with its PDF assignment by
 (CORRECTIONS)", with the original homework's PDF assignment), and marks those already in
 the config. Pick the ones to add; for each it suggests the LaTA name, rubric and solution
 from `data/rubrics` and `data/solutions` and the due date from Gradescope (converted to
-GMT), all of which you can change. Titles without a course number belong to the course
+GMT), all of which you can change. If the rubric has plots, it asks whether they count, are
+graded for your review only, or are ignored, for that assignment alone. Titles without a course number belong to the course
 number in the Gradescope course name that no other title carries ("ME 461/561" with
 "(561)" titles elsewhere: 461). It shows the entries before writing them, keeps the rest
 of the file as it is, and warns about anything that would stop the watcher starting (a
-missing rubric or solution, a corrections assignment whose first pass is neither listed
+missing rubric, solution or reference figure, a corrections assignment whose first pass is neither listed
 nor graded).
 
 ## Getting submissions in

@@ -22,7 +22,7 @@ LaTeX:
 
     - title: "Problem 2 (d) plot"
       figure:
-        reference: HW4_2d.pdf          # file(s) beside the solution .tex; optional
+        reference: HW4_2d.pdf          # file(s) in the solution's folder; optional
         asked: "Plot the explicit Euler and exact solutions for 0 <= t <= 5 years."
       items:
         - name: "Correct Euler solution"

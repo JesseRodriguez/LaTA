@@ -25,9 +25,10 @@ its PDF assignment by title ("Homework #2 (561) .tex file" with "Homework #2 (56
 corrections, "... .tex file (CORRECTIONS)", with the original homework's PDF assignment,
 where corrections PDFs go), takes the due date from Gradescope (converted to GMT, as the
 config wants), suggests the LaTA name, rubric and solution from what is in data/rubrics
-and data/solutions, and the points graded by hand (points_awarded_elsewhere: the PDF
-assignment's total minus the rubric's), and appends the entries you confirm to the
-config's `assignments:`.
+and data/solutions, asks what to do with the plots if the rubric has any
+(grading.figures.mode, for that assignment only), suggests the points graded by hand
+(points_awarded_elsewhere: the PDF assignment's total minus what LaTA grades), and appends
+the entries you confirm to the config's `assignments:`.
 
 Titles without a course number ("Homework #2") are taken to belong to the course number
 in the Gradescope course name that no other title is tagged with ("ME 461/561" with
@@ -35,6 +36,7 @@ in the Gradescope course name that no other title is tagged with ("ME 461/561" w
 """
 
 import argparse
+import copy
 import re
 import sys
 from dataclasses import dataclass, field
@@ -44,7 +46,8 @@ from typing import Dict, List, Optional, Tuple
 
 import yaml
 
-from lata.rubric import graded_rubric, total_points
+from lata.rubric import (MODES, figure_rubric, graded_rubric, reference_names, solution_figures_dir,
+                         total_points)
 
 TEX = re.compile(r"\.tex\b", re.I)
 CORR = re.compile(r"correction", re.I)
@@ -185,7 +188,9 @@ def suggest(pair: Pair, course_name: str, all_titles: List[str],
         return [p for _, p in sorted(scored, key=lambda x: (-x[0], x[1]))]
 
     rubrics = ranked(sorted(p.name for p in Path(rubrics_dir).glob("*_rubric.yaml")), pair.corrections)
-    solutions = ranked(sorted(str(p) for p in Path(solutions_dir).glob("*.tex")), pair.corrections)
+    # HW1.tex, or HW1/HW1.tex in a folder of its own with its figures
+    solutions = ranked(sorted(str(p) for p in [*Path(solutions_dir).glob("*.tex"), *Path(solutions_dir).glob("*/*.tex")]
+                              if p.parent == Path(solutions_dir) or p.stem == p.parent.name), pair.corrections)
     rubric = rubrics[0] if rubrics else None
     if rubric:
         name = re.sub(r"_rubric\.yaml$", "", rubric)
@@ -198,16 +203,69 @@ def suggest(pair: Pair, course_name: str, all_titles: List[str],
 
 
 def entry_text(name: str, rubric: str, solution: str, due_utc: str, pair: Pair, local_due: str, tz: str,
-               elsewhere: Optional[float] = None) -> str:
+               elsewhere: Optional[float] = None, plots: Optional[str] = None) -> str:
     text = (f"  - name: {name}\n"
             f"    rubric_file: {rubric}\n"
             f"    solution_file: {solution}\n"
             f"    due_date: \"{due_utc}\"            # GMT ({local_due.replace('T', ' ')} {tz})\n"
             f"    gradescope: {{tex: {pair.tex.id}, pdf: {pair.pdf.id}}}   # {pair.tex.title} / {pair.pdf.title}\n")
+    grading, notes = [], []
+    if plots:                                 # "off" in quotes: YAML reads a bare one as false
+        grading.append("figures: {mode: " + ('"off"' if plots == "off" else plots) + "}")
+        notes.append({"grade": "plots count", "shadow": "plots are for your review only", "off": "plots are ignored"}[plots])
     if elsewhere is not None:
-        text += (f"    grading: {{late_penalties: {{points_awarded_elsewhere: {elsewhere:g}}}}}"
-                 f"   # points graded by hand\n")
+        grading.append(f"late_penalties: {{points_awarded_elsewhere: {elsewhere:g}}}")
+        notes.append("points graded by hand")
+    if grading:
+        text += f"    grading: {{{', '.join(grading)}}}   # {'; '.join(notes)}\n"
     return text
+
+
+def plots_mode(config: dict) -> Optional[str]:
+    """grading.figures.mode as written in a config or in one of its assignments."""
+    mode = ((config.get("grading") or {}).get("figures") or {}).get("mode")
+    mode = "off" if mode is False else mode
+    return mode if mode in MODES else None
+
+
+def ask_plots(rubric_file: Path, solution: Path, config: dict, first_pass: Optional[str] = None) -> Optional[str]:
+    """What to do with this assignment's plots (a grading.figures.mode), or None if its rubric
+    has none. Enter accepts what the first pass of a corrections assignment does, else the
+    config's shared setting; without either, an answer is needed, since it decides whether the
+    plots reach the students' grades."""
+    if rubric_file.exists():
+        try:
+            sections = figure_rubric(yaml.safe_load(rubric_file.read_text()) or {})
+        except (yaml.YAMLError, AttributeError, TypeError):
+            print("    ⚠️  could not read the rubric; check it with: uv run python -m lata.check_rubric " + str(rubric_file))
+            return None
+        if not sections:
+            print("    plots: none in this rubric (no section has a `figure:` entry), so LaTA grades only the LaTeX")
+            return None
+        listed = [s for secs in sections.values() for s in secs]
+        print(f"    plots: {len(listed)} section(s) worth {total_points(sections):g} points: "
+              + ", ".join(str(s.get("title")) for s in listed))
+        folder = solution_figures_dir(solution)
+        shared = (config.get("paths") or {}).get("figures_dir")
+        dirs = ([Path(shared)] if shared else []) + [folder]
+        lost = [n for n in dict.fromkeys(n for s in listed for n in reference_names(s))
+                if not any((d / n).exists() for d in dirs)]
+        if lost:
+            print(f"    ⚠️  reference figure(s) not found: {', '.join(lost)}. Put them in {solution.with_suffix('')}/ "
+                  "-- the watcher will not start without them, unless plots are off")
+    else:
+        print("    The rubric is not there yet. If it will have plots, what should LaTA do with them?")
+    print("      grade  = they count toward the grade\n"
+          "      shadow = LaTA grades them for your review only; you still grade them on Gradescope\n"
+          "      off    = LaTA ignores them")
+    while True:
+        answer = ask("    plots (grade/shadow/off)", first_pass or plots_mode(config)).lower()
+        mode = next((m for m in MODES if answer and m.startswith(answer)), None)
+        if mode:
+            if first_pass and mode != first_pass:
+                print(f"    ⚠️  its first pass uses {first_pass}: with a different setting the two totals do not match")
+            return mode
+        print("    please type grade, shadow or off")
 
 
 def rubric_points(path: Path, config: Optional[dict] = None) -> Optional[float]:
@@ -316,6 +374,7 @@ def main(argv=None):
         print("Nothing added.")
         return 0
     entries = []
+    modes = {a.get("name"): plots_mode(a) or plots_mode(config) for a in config.get("assignments") or []}
     for token in re.split(r"[,\s]+", picked):
         if not token.isdigit() or not 1 <= int(token) <= len(pairs):
             print(f"  skipping {token!r}: not a number in the list")
@@ -336,11 +395,20 @@ def main(argv=None):
             print(f"    skipping {name}: it needs a rubric and a solution file (type their names to add it ahead of time)")
             continue
         due = ask(f"    due date, GMT (Gradescope: {(p.tex.due_local or '?').replace('T', ' ')} {tz})", p.tex.due_utc)
-        # Points graded by hand: the PDF assignment's total minus what LaTA's rubric covers.
+        # Points graded by hand: the PDF assignment's total minus what LaTA grades (plots only if they count).
         # Late penalties are charged on rubric + these, so it matters even with no late students yet.
-        lata_points = rubric_points(rubrics_dir / rubric, config)
+        plots = ask_plots(rubrics_dir / rubric, Path(solution), config,
+                          modes.get(name[:-len("_CORRECTIONS")]) if name.upper().endswith("_CORRECTIONS") else None)
+        modes[name] = plots
+        this = copy.deepcopy(config)
+        if plots:                            # only points LaTA enters are not graded by hand
+            this["grading"] = {**(this.get("grading") or {})}
+            this["grading"]["figures"] = {**(this["grading"].get("figures") or {}), "mode": plots}
+        lata_points = rubric_points(rubrics_dir / rubric, this)
+        if plots == "grade" and lata_points is not None:
+            print(f"    LaTA's question on Gradescope should be worth {lata_points:g} points, plots included")
         guess = (p.pdf.total_points - lata_points) if (p.pdf.total_points is not None and lata_points is not None) else None
-        hint = (f"PDF assignment {p.pdf.total_points:g} pts - rubric {lata_points:g}" if guess is not None
+        hint = (f"PDF assignment {p.pdf.total_points:g} pts - {lata_points:g} graded by LaTA" if guess is not None
                 else "the PDF assignment's points not covered by the rubric")
         answer = ask(f"    points graded by hand (points_awarded_elsewhere; {hint})",
                      f"{guess:g}" if guess is not None and guess >= 0 else None)
@@ -359,7 +427,7 @@ def main(argv=None):
                 and not Path(f"data/output/{first}_Feedback").exists():
             print(f"    ⚠️  its first pass {first} is neither in the config nor graded "
                   f"(data/output/{first}_Feedback) -- the watcher will not start until one is true")
-        entries.append(entry_text(name, rubric, solution, due, p, p.tex.due_local or "", tz, elsewhere))
+        entries.append(entry_text(name, rubric, solution, due, p, p.tex.due_local or "", tz, elsewhere, plots))
 
     if not entries:
         print("Nothing added.")

@@ -42,7 +42,7 @@ from typing import Dict, List, Optional
 
 import yaml
 
-from lata.rubric import is_figure_section, part_id, reference_names, related_parts
+from lata.rubric import is_figure_section, part_id, reference_names, related_parts, solution_figures_dir
 
 ITEM_KEYS = {"name", "points", "description", "is_extra_credit"}
 SECTION_KEYS = {"title", "items", "figure"}
@@ -139,7 +139,7 @@ def check(rubric_file: Path, solution_file: Optional[Path] = None, figure_dirs: 
             for label in problems:
                 if label not in rubric:
                     warn(f"{label!r} is in the solution but not in the rubric: nothing in it will be graded")
-    dirs = list(figure_dirs or []) + ([Path(solution_file).parent] if solution_file else [])
+    dirs = list(figure_dirs or []) + ([solution_figures_dir(solution_file)] if solution_file else [])
 
     titles, written = set(), set()
     for label, sections in rubric.items():
@@ -263,7 +263,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Check a rubric before grading with it")
     ap.add_argument("rubric", type=Path)
     ap.add_argument("--solution", type=Path, help="the reference solution .tex; labels, values and figures are checked against it")
-    ap.add_argument("--figures-dir", type=Path, action="append", default=[], help="where reference figures are, if not beside the solution")
+    ap.add_argument("--figures-dir", type=Path, action="append", default=[], help="where reference figures are, if not in the solution's folder (data/solutions/HW1/ for HW1.tex) or beside it")
     ap.add_argument("--total", type=float, help="the points the rubric should add up to (extra credit excluded)")
     a = ap.parse_args(argv)
     for p in (a.rubric, a.solution):

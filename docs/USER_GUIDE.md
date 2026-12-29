@@ -171,7 +171,8 @@ LaTA works with your Gradescope assignments as they are, given a few conventions
 
 For each homework, write the rubric (`data/rubrics/<NAME>_rubric.yaml`, see
 `data/rubrics/example_rubric.yaml`) and the reference solution
-(`data/solutions/<...>.tex`). An agent can draft the rubric from the assignment and the
+(`data/solutions/<...>.tex`, with the reference figures for any plots in a folder of the same
+name, `data/solutions/<...>/`). An agent can draft the rubric from the assignment and the
 solution ("make a rubric for HW3", [guide](agents/RUBRICS.md)); check it with
 `uv run python -m lata.check_rubric`. The rubric should cover only what LaTA grades: its total is
 LaTA's part of the assignment.
@@ -198,7 +199,10 @@ Pick rows; for each it suggests, and lets you change:
   is what puts them in corrections mode),
 - the **rubric** and **solution** files,
 - the **due date**, from Gradescope, converted to GMT,
-- the **points graded by hand** -- the PDF assignment's total minus the rubric's
+- the **plots**, only if the rubric has some: `grade` (they count), `shadow` (for your review
+  only; you still grade them) or `off` ([details](FIGURES.md)). Each assignment has its own
+  setting; corrections default to their first pass's,
+- the **points graded by hand** -- the PDF assignment's total minus what LaTA grades
   (`points_awarded_elsewhere`; late penalties are charged on rubric + these).
 
 It shows the entries, writes them on your say-so, and warns about anything that would

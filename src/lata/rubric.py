@@ -128,12 +128,22 @@ def figure_titles(config: dict) -> set:
     return {s.get("title") for secs in figure_rubric(rubric).values() for s in secs}
 
 
+def solution_figures_dir(solution_file) -> Path:
+    """The folder of a solution's reference figures: the one named after it
+    (data/solutions/HW1.tex -> data/solutions/HW1/), else the folder the solution is in.
+    When the named folder exists it is the only one: falling back to a folder shared by all
+    homeworks could pick up another homework's p1a.png without anyone noticing."""
+    solution = Path(solution_file)
+    own = solution.with_suffix("")
+    return own if own.is_dir() else solution.parent
+
+
 def reference_dirs(config: dict) -> List[Path]:
-    """Where reference figures are looked for: paths.figures_dir, then beside the solution."""
+    """Where reference figures are looked for: paths.figures_dir, then the solution's folder."""
     paths = config.get("paths") or {}
     dirs = [Path(paths["figures_dir"])] if paths.get("figures_dir") else []
     if paths.get("solution_file"):
-        dirs.append(Path(paths["solution_file"]).parent)
+        dirs.append(solution_figures_dir(paths["solution_file"]))
     return dirs
 
 

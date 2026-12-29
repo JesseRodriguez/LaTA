@@ -136,7 +136,7 @@ and how reliable it is: [FIGURES.md](../FIGURES.md).
 ```yaml
   - title: "Problem 2 (b) plot"
     figure:
-      reference: p2b.pdf                      # beside the solution .tex; or a list
+      reference: p2b.pdf                      # in the solution's folder; or a list
       asked: "Plot the capacitor voltage v(t) from t = 0 to 2.5 s."
     items:
       - name: "Plot attached."
@@ -149,6 +149,9 @@ and how reliable it is: [FIGURES.md](../FIGURES.md).
         points: 1
         description: "Both axes of the plot that is attached have a label naming the quantity (time and voltage, in words or symbols). Units are not required."
 ```
+
+Reference figures go in a folder named after the solution: `data/solutions/HW1/p2b.pdf` for
+`data/solutions/HW1.tex`. When it exists, LaTA looks only there.
 
 **The description is the standard, not the reference figure.** The model accepts any plot
 that fits the words, even one that plainly differs from the reference. When the author went

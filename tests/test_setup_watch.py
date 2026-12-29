@@ -94,6 +94,42 @@ c2 = yaml.safe_load(Path("c2.yaml").read_text())
 check(c2["assignments"][0]["gradescope"] == {"tex": 3, "pdf": 1} and c2["watch"]["source"] == "gradescope" and c2["watch"]["gradescope"]["course"] == 42,
       "creates the assignments list and a gradescope watch block when missing")
 
+# Plots: asked per assignment, only when its rubric has some
+import contextlib, io
+PLOT = {"title": "Problem 1 (a) plot", "figure": {"reference": "p1a.png"}, "items": [{"name": "Plot attached", "points": 2, "description": "A plot."}]}
+Path("data/rubrics/ME461_HW2_rubric.yaml").write_text(yaml.safe_dump({**fx.RUBRIC, "Problem 1": fx.RUBRIC["Problem 1"] + [PLOT]}))
+own = Path("data/solutions/ME461-HW2-SOLUTION"); own.mkdir()
+def setup(answers, shared=""):
+    """Rows 1 and 2: 461's HW2 (one plot) and 561's (none)."""
+    Path("c3.yaml").write_text("paths: {rubrics_dir: data/rubrics}\n" + shared)
+    replies, asked, out = iter(answers), [], io.StringIO()
+    def reply(prompt=""):
+        asked.append(prompt); return next(replies)
+    builtins.input = reply
+    with contextlib.redirect_stdout(out):
+        S.main(["--config", "c3.yaml", "--course", "42"])
+    return yaml.safe_load(Path("c3.yaml").read_text())["assignments"], asked, out.getvalue()
+one = lambda plots: ["1,2", "", "", "", ""] + plots + [""] + [""] * 5 + ["y"]
+entries, asked, out = setup(one(["", "x", "grade"]))
+check([a.get("grading", {}).get("figures") for a in entries] == [{"mode": "grade"}, None] and sum("plots" in a for a in asked) == 3,
+      "asked for the rubric with plots only; without a shared setting, until it is answered")
+elsewhere = lambda e: e["grading"]["late_penalties"]["points_awarded_elsewhere"]
+check(elsewhere(entries[0]) == 0 and elsewhere(entries[1]) == 2 and "worth 12 points" in out, "graded plots are not counted as graded by hand (12 - 12; 12 - 10)")
+check("not found: p1a.png. Put them in data/solutions/ME461-HW2-SOLUTION/" in out, "a missing reference figure is pointed out, with its folder")
+(own / "p1a.png").write_bytes(b"x")
+entries, _, out = setup(one([""]), "grading: {figures: {mode: shadow, hold: deductions}}\n")
+check(entries[0]["grading"]["figures"] == {"mode": "shadow"} and elsewhere(entries[0]) == 2 and "not found" not in out, "Enter takes the shared setting; shadow leaves the plots graded by hand")
+entries, _, _ = setup(one(["off"]), "grading: {figures: {mode: shadow, hold: deductions}}\n")
+c3 = yaml.safe_load(Path("c3.yaml").read_text())
+built = W.build_assignments({**c3, "watch": {}})
+from lata.rubric import figure_settings
+check([figure_settings(a.config) for a in built] == [{"mode": "off", "hold": "deductions"}, {"mode": "shadow", "hold": "deductions"}], "the watcher applies it to that assignment only")
+entries, _, out = setup(["1,3", "", "", "", "", "grade", "", "", "", "", "", "", "", "y"], "grading: {figures: {mode: shadow}}\n")
+check([e["grading"]["figures"]["mode"] for e in entries] == ["grade", "grade"] and entries[1]["name"].endswith("_CORRECTIONS"), "corrections default to what their first pass does")
+Path("data/solutions/ME461-HW2-SOLUTION.tex").rename(own / "ME461-HW2-SOLUTION.tex"); (own / "notes-HW2.tex").write_text("x")
+s = suggest(pairs[3], "ME 461/561", titles, Path("data/rubrics"), Path("data/solutions"))
+check(s.solution == "data/solutions/ME461-HW2-SOLUTION/ME461-HW2-SOLUTION.tex" and not any("notes" in c for c in s.solution_choices), "a solution inside its own folder is suggested")
+
 # A watch config that does not exist yet starts as a copy of config.yaml
 answers = iter([""])                      # cancel at the menu
 builtins.input = lambda prompt="": next(answers)

@@ -213,7 +213,7 @@ workdir("HWS", {}); fx.patch_grader(); exports(pdfs)
 log, meta = run("HWS")
 check(meta["Kim_Lee"]["max_score"] == 10 and meta["Kim_Lee"]["final_score"] == 10, "figures change no grade in shadow mode")
 page = Path("data/output/HWS_Feedback/figures_review.html").read_text()
-check("shadow mode" in log and "Kim Lee" in page and "not met" in page and "figures_reference/p1.png" in page, "but they are in figures_review.html, with the reference")
+check("shadow mode" in log and "Kim Lee" in page and "not met" in page and "figures_reference/p1.pdf.png" in page, "but they are in figures_review.html, with the reference")
 check(page.index("Max Ray") < page.index("Kim Lee") < page.index("Jane Doe"), "doubts first, then points off")
 check("Problem 1 (a) plot" not in Path("data/output/HWS_Feedback/logs/Feedback_Kim_Lee.tex").read_text(), "and nowhere on the student's report")
 check(all((Path("data/output/HWS_Feedback") / unquote(s)).exists() for s in re.findall(r'<img[^>]*src="([^"]+)"', page)), "every image on the page exists")
@@ -252,6 +252,24 @@ check([pdf_member_id(x) for x in ("submission_5/hw 3.pdf", "submission_5.pdf", "
 Path("data/solutions/p1.pdf").unlink()
 res = grade_assignment(yaml.safe_load(open("config.yaml")), "config.yaml", GradingOptions())
 check("p1.pdf" in (res.error or ""), "a missing reference figure stops the run before anything is graded")
+
+print("the solution's own folder")
+own = Path("data/solutions/HWI-SOLUTION"); tex = Path("data/solutions/HWI-SOLUTION.tex")
+Path("data/solutions/p1.pdf").write_bytes(b"another homework's")
+own.mkdir()
+c = yaml.safe_load(open("config.yaml"))
+check(R.missing_references(c) == ["p1.pdf"], "with a folder of its own, a solution never borrows a figure of the same name from the shared one")
+(own / "p1.pdf").write_bytes(pdf([P]))
+from lata import check_rubric as CR
+found = lambda t: CR.check(Path("data/rubrics/HWI_rubric.yaml"), t).figures[0]["references"]
+check(R.missing_references(c) == [] and R.reference_dirs(c) == [own] and found(tex) == {"p1.pdf": own / "p1.pdf"}, "figures in <solution>/ beside the .tex are found, by the rubric checker too")
+with contextlib.redirect_stdout(io.StringIO()):
+    res = grade_assignment(c, "config.yaml", GradingOptions())
+check(not res.error and Path("data/output/HWI_Feedback/figures_reference/p1.pdf.png").exists(), f"and graded with ({res.error})")
+tex.rename(own / tex.name); c["paths"]["solution_file"] = str(own / tex.name)
+with contextlib.redirect_stdout(io.StringIO()):
+    res = grade_assignment(c, "config.yaml", GradingOptions())
+check(R.reference_dirs(c) == [own] and not res.error and found(own / tex.name), f"so is a folder holding the .tex and its figures ({res.error})")
 
 workdir("HWV", {}); exports(pdfs)
 c = yaml.safe_load(open("config.yaml")); c['system']['grader']['sees_images'] = False
